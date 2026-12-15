@@ -116,6 +116,12 @@ A comprehensive church management system for Sunday Schools (مدارس الأح
   - Indexed database queries for fast birthday lookups
   - Direct navigation from dashboard
 
+### 🧒 Child Card (بطاقة الطفل)
+- **One page per child** (`/child-card`): attendance and streaks, current points, received gifts, pastoral care history and the next birthday
+- **QR code for every child**: opens the card when scanned, and downloads as a printable image with the name and class
+  - The code holds only a link, so the reader must sign in and have access to the child
+- **Role-based Access**: leaders see every child; teachers and servants see their own class. Pastoral care history is hidden from servants, like its section
+
 ### 🎁 Gift Delivery System
 - **Attendance Rewards**
   - Track consecutive attendance weeks

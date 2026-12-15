@@ -15,6 +15,7 @@ const logger = require('../utils/logger');
 
 const router = express.Router();
 const { childPage, directory, birthdays, deliverBirthdayGifts, classScope, childFilter } = require('../utils/childQueries');
+const { childCard } = require('../utils/childCard');
 
 router.get('/page', authMiddleware, asyncHandler(async (req, res) => {
   res.json(await childPage(req.user, req.query));
@@ -104,6 +105,13 @@ router.get("/birthdays", authMiddleware, asyncHandler(async (req, res) => {
 // @access  Protected (children the user can see)
 router.post("/birthdays/deliver", authMiddleware, asyncHandler(async (req, res) => {
   res.json(await deliverBirthdayGifts(req.user, req.body?.childId));
+}));
+
+// @route   GET /api/children/:id/card
+// @desc    Attendance, points, gifts, pastoral care and birthday of one child
+// @access  Protected (children the user can see)
+router.get("/:id/card", authMiddleware, asyncHandler(async (req, res) => {
+  res.json({ success: true, data: await childCard(req.user, req.params.id) });
 }));
 
 // @route   GET /api/children/:id

@@ -9,6 +9,12 @@ const Class = require('../models/Class');
 const Attendance = require('../models/Attendance');
 const User = require('../models/User');
 const PastoralCare = require('../models/PastoralCare');
+const BirthdayGift = require('../models/BirthdayGift');
+const GiftDelivery = require('../models/GiftDelivery');
+const PointCategory = require('../models/PointCategory');
+const PointCycle = require('../models/PointCycle');
+const PointEntry = require('../models/PointEntry');
+const { nextBirthday } = require('../utils/childCard');
 const { birthdays, deliverBirthdayGifts } = require('../utils/childQueries');
 const { cached, invalidate } = require('../utils/readCache');
 const { errorHandler } = require('../middleware/errorHandler');
@@ -38,7 +44,7 @@ before(async () => {
   app.use('/api', generalLimiter, speedLimiter, apiLimiter);
   app.use('/api/attendance', require('../routes/attendance'));
   app.use('/api/classes', require('../routes/classes'));
-  for (const name of ['attendance', 'children', 'statistics-fresh', 'advanced-statistics', 'classes', 'pastoral-care', 'servants', 'servants-attendance']) {
+  for (const name of ['attendance', 'children', 'statistics-fresh', 'advanced-statistics', 'classes', 'pastoral-care', 'points', 'servants', 'servants-attendance']) {
     app.use('/' + name.replace('-fresh', ''), require('../routes/' + name));
   }
   app.use(errorHandler);
@@ -250,6 +256,69 @@ test('birthday gifts stay listed until delivered, one child or the whole list at
   assert.deepEqual(names(await birthdays(admin, '2028-01-05')), ['2027-12-31 نور (جورج)', '2028-01-01 مينا']);
   // Birthdays before tracking started are never listed.
   assert.equal((await birthdays(admin, '2026-12-01')).totalBirthdays, 0);
+});
+
+test('child card gathers attendance, points, gifts, pastoral care and birthday within class scope', async () => {
+  const klass = await Class.create({ name: 'فصل البطاقة', stage: 'Secondary', grade: 'card', order: 90 });
+  const kid = await Child.create({ name: 'كيرلس', class: klass._id, birthDate: '2016-02-29', phone: '01000000000' });
+  const [leader, servant] = await User.insertMany(['classTeacher', 'servant'].map(role =>
+    ({ name: 'card-' + role, role, username: 'card-' + role, password: 'fixture', assignedClass: klass._id })));
+  const url = '/children/' + kid.id + '/card';
+
+  const empty = (await request(url, leader)).data;
+  assert.deepEqual(empty.attendance, {
+    summary: { total: 0, present: 0, absent: 0, rate: 0, currentStreak: 0, maxStreak: 0 }, records: [] });
+  assert.deepEqual([empty.points.score, empty.gifts, empty.pastoralCare], [0, [], []]);
+
+  // Oldest to newest: three present, one absent, two present.
+  const days = ['2026-11-06', '2026-11-13', '2026-11-20', '2026-11-27', '2026-12-04', '2026-12-11'];
+  await Attendance.insertMany(days.map((day, i) => ({ date: day, person: kid._id, type: 'child', personModel: 'Child',
+    recordedBy: admin._id, class: klass._id, status: i === 3 ? 'absent' : 'present' })));
+
+  const [active, inactive] = await PointCategory.create([true, false].map(isActive =>
+    ({ class: klass._id, name: isActive ? 'حفظ' : 'قديم', isActive, createdBy: admin._id })));
+  const [done, cycle] = await PointCycle.create([{ class: klass._id, status: 'completed' }, { class: klass._id }]);
+  const entry = { class: klass._id, child: kid._id, cycle: cycle._id, date: '2026-12-11', createdBy: admin._id };
+  await PointEntry.create([
+    { ...entry, category: active._id, points: 5 }, { ...entry, category: active._id, points: -2 },
+    { ...entry, entryType: 'bonus', points: 4 }, { ...entry, category: inactive._id, points: 50 },
+    { ...entry, cycle: done._id, category: active._id, points: 100 },
+  ]);
+  // Entries from before entryType existed: repeated ones count once per category and day.
+  await PointEntry.collection.insertMany([3, 8].map((points, i) =>
+    ({ ...entry, category: active._id, date: '2026-12-04', points, updatedAt: new Date(2026, 11, 4 + i) })));
+
+  await GiftDelivery.create([0, 4].map(weeks => ({ child: kid._id, deliveredBy: admin._id,
+    consecutiveWeeksEarned: weeks, deliveryDate: new Date('2026-12-0' + (weeks + 1) + 'T12:00:00Z') })));
+  await BirthdayGift.create({ child: kid._id, birthdayDate: '2026-03-01', deliveredBy: admin._id,
+    deliveredAt: new Date('2026-03-06T12:00:00Z') });
+  await PastoralCare.create({ child: kid._id, addedBy: admin._id, absentDate: '2026-11-27', hasBeenCalled: true,
+    calledBy: admin._id, calledAt: new Date('2026-11-28T12:00:00Z'), isActive: false, removalReason: 'attended' });
+
+  const card = (await request(url, leader)).data;
+  assert.deepEqual(card.attendance.summary, { total: 6, present: 5, absent: 1, rate: 83, currentStreak: 2, maxStreak: 3 });
+  assert.equal(card.attendance.records[0].date, '2026-12-11');
+  assert.equal(card.points.score, 8);
+  assert.deepEqual(card.points.categories, [{ name: 'حفظ', points: 4 }, { name: 'نقاط إضافية', points: 4 }]);
+  // The card and the points section must always agree.
+  const board = (await request('/points?classId=' + klass.id, leader)).data.leaderboard;
+  assert.equal(board.find(row => row._id === kid.id).score, card.points.score);
+  // The counter reset (zero weeks) is not a gift.
+  assert.deepEqual(card.gifts.map(gift => [gift.type, gift.date]), [['attendance', '2026-12-05'], ['birthday', '2026-03-06']]);
+  assert.deepEqual([card.pastoralCare.length, card.pastoralCare[0].calledBy, card.pastoralCare[0].calledAt, card.pastoralCare[0].reason],
+    [1, 'admin', '2026-11-28', 'attended']);
+
+  // Servants have no pastoral care section; other classes and bad ids are refused.
+  assert.equal((await request(url, servant)).data.pastoralCare, null);
+  await request(url, teacher, null, 404);
+  await request('/children/nope/card', leader, null, 400);
+  assert.equal((await request(url)).data.child.name, 'كيرلس');
+
+  assert.deepEqual(nextBirthday('2016-02-29', '2026-12-15'), { date: '2027-03-01', age: 11, daysLeft: 76 });
+  assert.deepEqual(nextBirthday('2016-02-29', '2028-02-29'), { date: '2028-02-29', age: 12, daysLeft: 0 });
+  assert.equal(nextBirthday(null, '2026-12-15'), null);
+  // Later tests count the servants.
+  await User.deleteMany({ _id: { $in: [leader._id, servant._id] } });
 });
 
 test('class writes refresh cached class names, rosters and statistics without deleting linked data', async () => {

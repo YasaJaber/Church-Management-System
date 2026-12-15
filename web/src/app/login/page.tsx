@@ -12,6 +12,12 @@ import { toast } from 'react-hot-toast'
 import { EyeIcon, EyeSlashIcon } from '@heroicons/react/24/outline'
 import { ButtonLoader, PageLoader } from '@/components/ui/Loader'
 
+// A scanned child card asks for sign-in first, then opens that child's card.
+const landingPage = () => {
+  const child = new URLSearchParams(window.location.search).get('child') || ''
+  return /^[a-f\d]{24}$/i.test(child) ? `/child-card?child=${child}` : '/dashboard'
+}
+
 export default function LoginPage() {
   const { login, isAuthenticated, isLoading } = useAuth()
   const router = useRouter()
@@ -27,7 +33,7 @@ export default function LoginPage() {
   // Redirect if already authenticated
   useEffect(() => {
     if (!isLoading && isAuthenticated) {
-      router.push('/dashboard')
+      router.push(landingPage())
     }
   }, [isAuthenticated, isLoading, router])
 
@@ -46,7 +52,7 @@ export default function LoginPage() {
       
       if (result.success) {
         toast.success('مرحباً بك في نظام إدارة الكنيسة! 🎉')
-        router.push('/dashboard')
+        router.push(landingPage())
       }
     } catch (error: any) {
       console.error('Login error:', error)
