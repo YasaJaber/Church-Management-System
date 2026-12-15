@@ -15,7 +15,6 @@ import {
   MagnifyingGlassIcon,
   PencilIcon,
   TrashIcon,
-  EyeIcon,
   UserGroupIcon,
   FunnelIcon,
   ViewColumnsIcon,
@@ -23,11 +22,10 @@ import {
   ListBulletIcon,
   CameraIcon,
   PhotoIcon,
-  XMarkIcon,
-  UserIcon
+  XMarkIcon
 } from '@heroicons/react/24/outline'
 import LoadingSpinner from '@/components/ui/LoadingSpinner'
-import ImageModal from '@/components/ImageModal'
+import ChildAvatar from '@/components/ChildAvatar'
 import { useChildPages } from '@/hooks/useChildPages'
 import ChildPagination from '@/components/ui/ChildPagination'
 import { childrenAPI } from '@/services/api'
@@ -76,11 +74,6 @@ export default function ChildrenPage() {
   const [showAddModal, setShowAddModal] = useState(false)
   const [showEditModal, setShowEditModal] = useState(false)
   const [selectedChild, setSelectedChild] = useState<Child | null>(null)
-
-  // Image modal state
-  const [showImageModal, setShowImageModal] = useState(false)
-  const [modalImageUrl, setModalImageUrl] = useState<string | null>(null)
-  const [modalImageAlt, setModalImageAlt] = useState('')
 
   // Image upload state
   const [imageFile, setImageFile] = useState<File | null>(null)
@@ -152,16 +145,6 @@ export default function ChildrenPage() {
       cameraInputRef.current.value = ''
     }
   }, [selectedChild])
-
-  // View full image
-  const handleViewImage = (child: Child) => {
-    const imageUrl = child.optimizedImage || child.image
-    if (imageUrl) {
-      setModalImageUrl(imageUrl)
-      setModalImageAlt(child.name)
-      setShowImageModal(true)
-    }
-  }
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
@@ -512,20 +495,7 @@ export default function ChildrenPage() {
                           <div key={child._id} className="border border-gray-200 rounded-lg p-4 hover:shadow-md transition-shadow">
                             <div className="flex items-start gap-3 mb-3">
                               {/* Thumbnail */}
-                              <div className="flex-shrink-0">
-                                {child.thumbnail || child.image ? (
-                                  <img
-                                    src={child.thumbnail || child.image || ''}
-                                    alt={child.name}
-                                    className="w-12 h-12 rounded-full object-cover border-2 border-gray-100"
-                                    loading="lazy"
-                                  />
-                                ) : (
-                                  <div className="w-12 h-12 rounded-full bg-gradient-to-br from-blue-100 to-blue-200 flex items-center justify-center border-2 border-gray-100">
-                                    <UserIcon className="w-6 h-6 text-blue-500" />
-                                  </div>
-                                )}
-                              </div>
+                              <ChildAvatar name={child.name} image={child.image} />
                               {/* Info */}
                               <div className="flex-1 min-w-0">
                                 <h4 className="font-medium text-gray-900 mb-1 truncate">{child.name}</h4>
@@ -544,16 +514,6 @@ export default function ChildrenPage() {
                             </div>
 
                             <div className="flex items-center gap-2 pt-3 border-t border-gray-100">
-                              {/* View Image Button */}
-                              {child.image && (
-                                <button
-                                  onClick={() => handleViewImage(child)}
-                                  className="inline-flex items-center justify-center px-2 py-1 bg-gray-100 text-gray-700 rounded-md hover:bg-gray-200 transition-colors text-sm"
-                                  title="عرض الصورة"
-                                >
-                                  <EyeIcon className="w-4 h-4" />
-                                </button>
-                              )}
                               <button
                                 onClick={() => openEditModal(child)}
                                 className="flex-1 inline-flex items-center justify-center px-2 py-1 bg-blue-100 text-blue-700 rounded-md hover:bg-blue-200 transition-colors text-sm"
@@ -610,18 +570,7 @@ export default function ChildrenPage() {
                           <td className="px-6 py-4 whitespace-nowrap">
                             <div className="flex items-center gap-3">
                               {/* Thumbnail */}
-                              {child.thumbnail || child.image ? (
-                                <img
-                                  src={child.thumbnail || child.image || ''}
-                                  alt={child.name}
-                                  className="w-10 h-10 rounded-full object-cover border border-gray-200"
-                                  loading="lazy"
-                                />
-                              ) : (
-                                <div className="w-10 h-10 rounded-full bg-gradient-to-br from-blue-100 to-blue-200 flex items-center justify-center">
-                                  <UserIcon className="w-5 h-5 text-blue-500" />
-                                </div>
-                              )}
+                              <ChildAvatar name={child.name} image={child.image} size="sm" />
                               <span className="text-sm font-medium text-gray-900">{child.name}</span>
                             </div>
                           </td>
@@ -638,16 +587,6 @@ export default function ChildrenPage() {
                           <td className="px-6 py-4 text-sm text-gray-500 max-w-xs truncate" title={child.notes || ''}>{child.notes || '-'}</td>
                           <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
                             <div className="flex items-center gap-2">
-                              {/* View Image Button */}
-                              {child.image && (
-                                <button
-                                  onClick={() => handleViewImage(child)}
-                                  className="p-1 text-gray-500 hover:text-blue-600 hover:bg-blue-50 rounded transition-colors"
-                                  title="عرض الصورة"
-                                >
-                                  <EyeIcon className="w-4 h-4" />
-                                </button>
-                              )}
                               <button
                                 onClick={() => openEditModal(child)}
                                 className="inline-flex items-center px-2 py-1 bg-blue-100 text-blue-700 rounded-md hover:bg-blue-200 transition-colors"
@@ -703,18 +642,7 @@ export default function ChildrenPage() {
                         <td className="px-6 py-4 whitespace-nowrap">
                           <div className="flex items-center gap-3">
                             {/* Thumbnail */}
-                            {child.thumbnail || child.image ? (
-                              <img
-                                src={child.thumbnail || child.image || ''}
-                                alt={child.name}
-                                className="w-10 h-10 rounded-full object-cover border border-gray-200"
-                                loading="lazy"
-                              />
-                            ) : (
-                              <div className="w-10 h-10 rounded-full bg-gradient-to-br from-blue-100 to-blue-200 flex items-center justify-center">
-                                <UserIcon className="w-5 h-5 text-blue-500" />
-                              </div>
-                            )}
+                            <ChildAvatar name={child.name} image={child.image} size="sm" />
                             <span className="text-sm font-medium text-gray-900">{child.name}</span>
                           </div>
                         </td>
@@ -722,16 +650,6 @@ export default function ChildrenPage() {
                         <td className="px-6 py-4 text-sm text-gray-500 max-w-xs truncate" title={child.notes || ''}>{child.notes || '-'}</td>
                         <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
                           <div className="flex items-center gap-2">
-                            {/* View Image Button */}
-                            {child.image && (
-                              <button
-                                onClick={() => handleViewImage(child)}
-                                className="p-1 text-gray-500 hover:text-blue-600 hover:bg-blue-50 rounded transition-colors"
-                                title="عرض الصورة"
-                              >
-                                <EyeIcon className="w-4 h-4" />
-                              </button>
-                            )}
                             {(user?.role === 'classTeacher' || user?.role === 'servant') && (
                               <>
                                 <button
@@ -1055,14 +973,6 @@ export default function ChildrenPage() {
           </div>
         </div>
       )}
-
-      {/* Image Modal */}
-      <ImageModal
-        isOpen={showImageModal}
-        imageUrl={modalImageUrl}
-        alt={modalImageAlt}
-        onClose={() => setShowImageModal(false)}
-      />
     </div>
   )
 }

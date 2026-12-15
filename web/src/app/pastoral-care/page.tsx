@@ -21,12 +21,10 @@ import {
   ExclamationTriangleIcon,
   FunnelIcon,
   MagnifyingGlassIcon,
-  ArrowPathIcon,
-  EyeIcon,
-  UserIcon
+  ArrowPathIcon
 } from '@heroicons/react/24/outline'
 import LoadingSpinner from '@/components/ui/LoadingSpinner'
-import ImageModal from '@/components/ImageModal'
+import ChildAvatar from '@/components/ChildAvatar'
 
 interface AbsentChild {
   _id: string
@@ -74,17 +72,6 @@ export default function PastoralCarePage() {
   const [lastAbsentDate, setLastAbsentDate] = useState('')
   const [totalStats, setTotalStats] = useState({ totalAbsent: 0, totalChildren: 0 })
   const [uniqueClasses, setUniqueClasses] = useState<string[]>([])
-
-  // Image modal state
-  const [imageModal, setImageModal] = useState<{
-    isOpen: boolean
-    imageUrl: string | null
-    childName: string
-  }>({
-    isOpen: false,
-    imageUrl: null,
-    childName: ''
-  })
 
   useEffect(() => {
     if (!isLoading && !isAuthenticated) {
@@ -177,25 +164,6 @@ export default function PastoralCarePage() {
       console.error('Error removing child from list:', error)
       toast.error('حدث خطأ في إزالة الطفل من القائمة')
     }
-  }
-
-  // Open image modal
-  const openImageModal = (imageUrl: string | null | undefined, childName: string) => {
-    if (!imageUrl) return
-    setImageModal({
-      isOpen: true,
-      imageUrl: imageUrl.replace('/upload/', '/upload/f_auto,q_auto/'), // Use optimized version
-      childName
-    })
-  }
-
-  // Close image modal
-  const closeImageModal = () => {
-    setImageModal({
-      isOpen: false,
-      imageUrl: null,
-      childName: ''
-    })
   }
 
   // فلترة الأطفال حسب البحث والفلاتر
@@ -407,30 +375,7 @@ export default function PastoralCarePage() {
                   <div className="flex items-center justify-between">
                     <div className="flex items-center gap-4 flex-1">
                       {/* Child Image */}
-                      <div className="relative flex-shrink-0">
-                        {child.thumbnail || child.image ? (
-                          <img
-                            src={child.thumbnail || child.image || ''}
-                            alt={child.name}
-                            className="w-14 h-14 rounded-full object-cover border-2 border-gray-200"
-                            loading="lazy"
-                          />
-                        ) : (
-                          <div className="w-14 h-14 rounded-full bg-gradient-to-br from-orange-100 to-orange-200 flex items-center justify-center border-2 border-gray-200">
-                            <UserIcon className="w-7 h-7 text-orange-500" />
-                          </div>
-                        )}
-                        {/* Preview button */}
-                        {(child.thumbnail || child.image) && (
-                          <button
-                            onClick={() => openImageModal(child.optimizedImage || child.image, child.name)}
-                            className="absolute -bottom-1 -right-1 bg-orange-600 rounded-full p-1 shadow-md hover:bg-orange-700 transition-colors"
-                            title="عرض الصورة"
-                          >
-                            <EyeIcon className="w-3 h-3 text-white" />
-                          </button>
-                        )}
-                      </div>
+                      <ChildAvatar name={child.name} image={child.image} size="lg" placeholder="bg-gradient-to-br from-orange-100 to-orange-200 text-orange-500" />
 
                       {/* Child Info */}
                       <div className="flex-1">
@@ -532,14 +477,6 @@ export default function PastoralCarePage() {
           </div>
         )}
       </div>
-
-      {/* Image Modal */}
-      <ImageModal
-        isOpen={imageModal.isOpen}
-        imageUrl={imageModal.imageUrl || ''}
-        childName={imageModal.childName}
-        onClose={closeImageModal}
-      />
     </div>
   )
 }

@@ -9,12 +9,12 @@ import { toast } from 'react-hot-toast'
 import {
   CakeIcon,
   UserGroupIcon,
-  UserIcon,
   PhoneIcon,
   CalendarIcon,
   GiftIcon,
 } from '@heroicons/react/24/outline'
 import LoadingSpinner from '@/components/ui/LoadingSpinner'
+import ChildAvatar from '@/components/ChildAvatar'
 import PageBackButton from '@/components/ui/PageBackButton'
 import { childrenAPI } from '@/services/api'
 
@@ -281,18 +281,7 @@ export default function BirthdaysPage() {
 
                         <div className="flex items-center gap-4 mb-4 mt-2">
                           {/* Avatar */}
-                          {child.thumbnail || child.image ? (
-                            <img
-                              src={child.thumbnail || child.image || ''}
-                              alt={child.name}
-                              className="w-14 h-14 rounded-full object-cover border-3 border-pink-200 shadow-md"
-                              loading="lazy"
-                            />
-                          ) : (
-                            <div className="w-14 h-14 rounded-full bg-gradient-to-br from-pink-200 to-purple-200 flex items-center justify-center border-3 border-pink-200 shadow-md">
-                              <UserIcon className="w-7 h-7 text-pink-500" />
-                            </div>
-                          )}
+                          <ChildAvatar name={child.name} image={child.image} size="lg" border="border-3 border-pink-200 shadow-md" placeholder="bg-gradient-to-br from-pink-200 to-purple-200 text-pink-500" />
 
                           <div className="flex-1 min-w-0">
                             <h4 className="font-bold text-gray-900 text-base truncate">{child.name}</h4>

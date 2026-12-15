@@ -2,8 +2,8 @@
 
 import { useState } from 'react'
 import { toast } from 'react-hot-toast'
-import { CheckCircleIcon, XCircleIcon, XMarkIcon, TrashIcon, EyeIcon, UserIcon } from '@heroicons/react/24/outline'
-import ImageModal from './ImageModal'
+import { CheckCircleIcon, XCircleIcon, XMarkIcon, TrashIcon } from '@heroicons/react/24/outline'
+import ChildAvatar from './ChildAvatar'
 
 interface AttendanceModalProps {
   isOpen: boolean
@@ -28,7 +28,6 @@ export default function AttendanceModal({ isOpen, onClose, child, onSave, onDele
   const [notes, setNotes] = useState('')
   const [saving, setSaving] = useState(false)
   const [deleting, setDeleting] = useState(false)
-  const [showImageModal, setShowImageModal] = useState(false)
 
   if (!isOpen) return null
 
@@ -108,31 +107,7 @@ export default function AttendanceModal({ isOpen, onClose, child, onSave, onDele
         <div className="mb-6 p-4 bg-gray-50 rounded-lg">
           <div className="flex items-center gap-4">
             {/* Child Image */}
-            <div className="relative flex-shrink-0">
-              {child.thumbnail || child.image ? (
-                <img
-                  src={child.thumbnail || child.image || ''}
-                  alt={child.name}
-                  className="w-16 h-16 rounded-full object-cover border-2 border-gray-200"
-                  loading="lazy"
-                />
-              ) : (
-                <div className="w-16 h-16 rounded-full bg-gradient-to-br from-blue-100 to-blue-200 flex items-center justify-center border-2 border-gray-200">
-                  <UserIcon className="w-8 h-8 text-blue-500" />
-                </div>
-              )}
-              {/* Preview button */}
-              {(child.thumbnail || child.image) && (
-                <button
-                  onClick={() => setShowImageModal(true)}
-                  className="absolute -bottom-1 -right-1 bg-blue-600 rounded-full p-1.5 shadow-md hover:bg-blue-700 transition-colors"
-                  title="عرض الصورة"
-                  type="button"
-                >
-                  <EyeIcon className="w-3 h-3 text-white" />
-                </button>
-              )}
-            </div>
+            <ChildAvatar name={child.name} image={child.image} size="xl" />
             {/* Child Name */}
             <div className="flex-1">
               <div className="text-lg font-medium text-gray-900">{child.name}</div>
@@ -251,16 +226,6 @@ export default function AttendanceModal({ isOpen, onClose, child, onSave, onDele
           </button>
         </div>
       </div>
-
-      {/* Image Modal */}
-      {showImageModal && (child.optimizedImage || child.image) && (
-        <ImageModal
-          isOpen={showImageModal}
-          imageUrl={(child.optimizedImage || child.image)?.replace('/upload/', '/upload/f_auto,q_auto/') || ''}
-          childName={child.name}
-          onClose={() => setShowImageModal(false)}
-        />
-      )}
     </div>
   )
 }

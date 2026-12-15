@@ -1,6 +1,7 @@
 'use client'
 
 import { useEffect, useCallback } from 'react'
+import { Portal } from '@headlessui/react'
 import { XMarkIcon } from '@heroicons/react/24/outline'
 
 interface ImageModalProps {
@@ -47,39 +48,48 @@ export default function ImageModal({
     return null
   }
 
+  // Rendered on the body so it covers any card, table or dialog that contains the photo.
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black bg-opacity-80 p-4"
-      onClick={onClose}
-    >
-      {/* Close button */}
-      <button
-        onClick={onClose}
-        className="absolute top-4 right-4 z-10 p-2 bg-white bg-opacity-20 hover:bg-opacity-30 rounded-full transition-colors"
-        title="إغلاق"
-      >
-        <XMarkIcon className="w-6 h-6 text-white" />
-      </button>
-
-      {/* Image container */}
+    <Portal>
       <div
-        className="relative max-w-full max-h-full"
-        onClick={(e) => e.stopPropagation()}
+        role="dialog"
+        aria-modal="true"
+        aria-label={displayName}
+        className="fixed inset-0 z-[100] flex items-center justify-center bg-black bg-opacity-80 p-4"
+        onClick={(e) => {
+          e.stopPropagation()
+          onClose()
+        }}
       >
-        <img
-          src={imageUrl}
-          alt={displayName}
-          className="max-w-full max-h-[90vh] object-contain rounded-lg shadow-2xl"
-          loading="lazy"
-        />
-      </div>
+        {/* Close button */}
+        <button
+          onClick={onClose}
+          className="absolute top-4 right-4 z-10 p-2 bg-white bg-opacity-20 hover:bg-opacity-30 rounded-full transition-colors"
+          title="إغلاق"
+        >
+          <XMarkIcon className="w-6 h-6 text-white" />
+        </button>
 
-      {/* Caption */}
-      {displayName && (
-        <div className="absolute bottom-4 left-1/2 transform -translate-x-1/2 bg-black bg-opacity-60 text-white px-4 py-2 rounded-lg">
-          {displayName}
+        {/* Image container */}
+        <div
+          className="relative max-w-full max-h-full"
+          onClick={(e) => e.stopPropagation()}
+        >
+          <img
+            src={imageUrl}
+            alt={displayName}
+            className="max-w-full max-h-[90vh] object-contain rounded-lg shadow-2xl"
+            loading="lazy"
+          />
         </div>
-      )}
-    </div>
+
+        {/* Caption */}
+        {displayName && (
+          <div className="absolute bottom-4 left-1/2 transform -translate-x-1/2 bg-black bg-opacity-60 text-white px-4 py-2 rounded-lg">
+            {displayName}
+          </div>
+        )}
+      </div>
+    </Portal>
   )
 }

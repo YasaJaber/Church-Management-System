@@ -10,6 +10,7 @@ import { useAuth } from '@/context/AuthContextSimple'
 import { useRouter } from 'next/navigation'
 import { toast } from 'react-hot-toast'
 import { useChildPages } from '@/hooks/useChildPages'
+import ChildAvatar from '@/components/ChildAvatar'
 import ChildPagination from '@/components/ui/ChildPagination'
 import { classesAPI } from '@/services/api'
 import PageBackButton from '@/components/ui/PageBackButton'
@@ -289,11 +290,12 @@ export default function ClassesPage() {
                 <h3 className="text-md font-medium text-gray-900 mb-2">
                   الأطفال المسجلين ({groups.find(g => g._id === selectedClass._id)?.count ?? '…'})
                 </h3>
-                <div className="max-h-64 overflow-y-auto">
+                <div className="max-h-64 overflow-y-auto px-1">
                   {error ? <p>تعذر تحميل الأطفال</p> : loadingChildren ? <p>جارٍ التحميل…</p> : children.length > 0 ? (
                     <ul className="divide-y divide-gray-200">
                       {children.map((child) => (
-                        <li key={child._id} className="py-2">
+                        <li key={child._id} className="flex items-center gap-3 py-2">
+                          <ChildAvatar name={child.name} image={child.image} size="sm" />
                           <div className="text-sm text-gray-900">{child.name}</div>
                         </li>
                       ))}
@@ -302,7 +304,7 @@ export default function ClassesPage() {
                     <p className="text-gray-500 text-center py-4">لا توجد أطفال مسجلين في هذا الفصل</p>
                   )}
                 </div>
-                {!loadingChildren && !error && <ChildPagination {...pagination} />}
+                {!loadingChildren && !error && <ChildPagination {...pagination} compact />}
               </div>
             </div>
           ) : (

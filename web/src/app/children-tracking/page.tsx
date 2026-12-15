@@ -16,10 +16,9 @@ import {
   ExclamationTriangleIcon,
   CheckCircleIcon,
   XCircleIcon,
-  ClockIcon,
-  EyeIcon
+  ClockIcon
 } from '@heroicons/react/24/outline'
-import ImageModal from '@/components/ImageModal'
+import ChildAvatar from '@/components/ChildAvatar'
 import PageBackButton from '@/components/ui/PageBackButton'
 
 interface Child {
@@ -120,17 +119,6 @@ export default function ChildrenTrackingPage() {
   const [searchTerm, setSearchTerm] = useState('')
   const [filterNeedsFollowUp, setFilterNeedsFollowUp] = useState(false)
 
-  // Image modal state
-  const [imageModal, setImageModal] = useState<{
-    isOpen: boolean
-    imageUrl: string | null
-    childName: string
-  }>({
-    isOpen: false,
-    imageUrl: null,
-    childName: ''
-  })
-
   useEffect(() => {
     if (isLoading) return
     if (!user) return router.replace('/login')
@@ -200,25 +188,6 @@ export default function ChildrenTrackingPage() {
     if (phone) {
       window.open(`tel:${phone}`, '_self')
     }
-  }
-
-  // Open image modal
-  const openImageModal = (imageUrl: string | null | undefined, childName: string) => {
-    if (!imageUrl) return
-    setImageModal({
-      isOpen: true,
-      imageUrl: imageUrl.replace('/upload/', '/upload/f_auto,q_auto/'),
-      childName
-    })
-  }
-
-  // Close image modal
-  const closeImageModal = () => {
-    setImageModal({
-      isOpen: false,
-      imageUrl: null,
-      childName: ''
-    })
   }
 
   const getAttendanceStatusColor = (rate: number) => {
@@ -447,30 +416,7 @@ export default function ChildrenTrackingPage() {
                         <div className="flex items-start justify-between mb-4">
                           <div className="flex items-center gap-3 flex-1">
                             {/* Child Image */}
-                            <div className="relative flex-shrink-0">
-                              {child.thumbnail || child.image ? (
-                                <img
-                                  src={child.thumbnail || child.image || ''}
-                                  alt={child.name}
-                                  className="w-12 h-12 rounded-full object-cover border-2 border-gray-200"
-                                  loading="lazy"
-                                />
-                              ) : (
-                                <div className="w-12 h-12 rounded-full bg-gradient-to-br from-blue-100 to-blue-200 flex items-center justify-center border-2 border-gray-200">
-                                  <UserIcon className="w-6 h-6 text-blue-500" />
-                                </div>
-                              )}
-                              {/* Preview button */}
-                              {(child.thumbnail || child.image) && (
-                                <button
-                                  onClick={() => openImageModal(child.optimizedImage || child.image, child.name)}
-                                  className="absolute -bottom-1 -right-1 bg-blue-600 rounded-full p-1 shadow-md hover:bg-blue-700 transition-colors"
-                                  title="عرض الصورة"
-                                >
-                                  <EyeIcon className="w-3 h-3 text-white" />
-                                </button>
-                              )}
-                            </div>
+                            <ChildAvatar name={child.name} image={child.image} />
                             <div className="flex-1">
                               <h4 className="font-semibold text-gray-900 mb-1">{child.name}</h4>
                               {child.parentName && (
@@ -546,20 +492,7 @@ export default function ChildrenTrackingPage() {
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-4">
                   {/* Child Image in Modal */}
-                  <div className="relative flex-shrink-0">
-                    {selectedChild.child.thumbnail || selectedChild.child.image ? (
-                      <img
-                        src={selectedChild.child.thumbnail || selectedChild.child.image || ''}
-                        alt={selectedChild.child.name}
-                        className="w-16 h-16 rounded-full object-cover border-3 border-blue-200 shadow-md"
-                        loading="lazy"
-                      />
-                    ) : (
-                      <div className="w-16 h-16 rounded-full bg-gradient-to-br from-blue-100 to-blue-200 flex items-center justify-center border-3 border-blue-200 shadow-md">
-                        <UserIcon className="w-8 h-8 text-blue-500" />
-                      </div>
-                    )}
-                  </div>
+                  <ChildAvatar name={selectedChild.child.name} image={selectedChild.child.image} size="xl" />
                   <div>
                     <h2 className="text-2xl font-bold text-gray-900">{selectedChild.child.name}</h2>
                     <p className="text-gray-600">
@@ -730,14 +663,6 @@ export default function ChildrenTrackingPage() {
           </div>
         </div>
       )}
-
-      {/* Image Modal */}
-      <ImageModal
-        isOpen={imageModal.isOpen}
-        imageUrl={imageModal.imageUrl || ''}
-        childName={imageModal.childName}
-        onClose={closeImageModal}
-      />
     </div>
   )
 }

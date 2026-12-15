@@ -19,6 +19,7 @@ import {
   UserGroupIcon,
   XMarkIcon,
 } from '@heroicons/react/24/outline'
+import ChildAvatar from '@/components/ChildAvatar'
 import PageBackButton from '@/components/ui/PageBackButton'
 import LoadingSpinner from '@/components/ui/LoadingSpinner'
 import { useAuth } from '@/context/AuthContextSimple'
@@ -480,6 +481,7 @@ export default function PointsPage() {
                           <div className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl text-sm font-black ${index === 0 && child.score > 0 ? 'bg-amber-100 text-amber-700 dark:bg-amber-900/40 dark:text-amber-300' : 'bg-slate-100 text-slate-500 dark:bg-slate-800 dark:text-slate-400'}`}>
                             {index < 3 && child.score > 0 ? <TrophyIcon className="h-5 w-5" /> : index + 1}
                           </div>
+                          <ChildAvatar name={child.name} image={child.image} size="sm" />
                           <div className="min-w-0 flex-1">
                             <div className="flex items-center gap-2">
                               <p className="truncate font-extrabold text-slate-900 dark:text-slate-100">{child.name}</p>
