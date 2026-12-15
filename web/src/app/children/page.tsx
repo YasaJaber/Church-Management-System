@@ -449,12 +449,12 @@ export default function ChildrenPage() {
 
         {/* Children Display */}
         {error ? <p role="alert" className="text-red-600 text-center">تعذر تحميل الأطفال. <button onClick={() => refresh()}>إعادة المحاولة</button></p>
-          : loading && !grouped ? <LoadingSpinner /> : leader ? (
+          : loading && !grouped ? <LoadingSpinner size="lg" className="w-full py-12" /> : leader ? (
           // عرض للإداري وأمين الخدمة مع إمكانية التبديل بين الأنماط
           grouped ? (
             // العرض المجمع حسب الفصول
             <div className="space-y-6">
-              {loading && !groups.length ? <LoadingSpinner /> : groupedChildren.length === 0 ? (
+              {loading && !groups.length ? <LoadingSpinner size="lg" className="w-full py-12" /> : groupedChildren.length === 0 ? (
                 <div className="bg-white rounded-lg shadow p-8 text-center">
                   <UserGroupIcon className="w-16 h-16 text-gray-400 mx-auto mb-4" />
                   <p className="text-gray-500 font-medium">لا توجد أطفال مسجلين</p>
@@ -489,7 +489,7 @@ export default function ChildrenPage() {
                     </button>
 
                     {openClass === group._id && <div className="p-6">
-                      {loading ? <LoadingSpinner /> : !children.length ? <p>لا يوجد أطفال في هذا الفصل</p> :
+                      {loading ? <LoadingSpinner size="lg" className="w-full py-12" /> : !children.length ? <p>لا يوجد أطفال في هذا الفصل</p> :
                       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
                         {children.map((child) => (
                           <div key={child._id} className="border border-gray-200 rounded-lg p-4 hover:shadow-md transition-shadow">

@@ -210,7 +210,7 @@ export default function ServantsTrackingPage() {
   })
 
   if (loading) {
-    return <LoadingSpinner />
+    return <LoadingSpinner size="lg" className="w-full min-h-screen" />
   }
 
   return (

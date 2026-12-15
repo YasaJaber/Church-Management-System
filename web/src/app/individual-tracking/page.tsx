@@ -253,7 +253,7 @@ export default function IndividualTrackingPage() {
         {/* Children Grid */}
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
           {error ? <p role="alert">تعذر تحميل الأطفال. <button onClick={() => refresh()}>إعادة المحاولة</button></p>
-            : loading ? <LoadingSpinner /> : filteredChildren.length === 0 ? (
+            : loading ? <LoadingSpinner size="lg" className="col-span-full py-12" /> : filteredChildren.length === 0 ? (
             <div className="col-span-full text-center py-12">
               <p className="text-gray-500 text-lg">لا توجد أطفال متاحين</p>
             </div>
