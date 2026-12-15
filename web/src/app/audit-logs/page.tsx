@@ -3,7 +3,7 @@
 import { useAuth } from '@/context/AuthContextSimple'
 import { useRouter } from 'next/navigation'
 import { useEffect, useState } from 'react'
-import LoadingSpinner from '@/components/ui/LoadingSpinner'
+import { PageLoader, SectionLoader } from '@/components/ui/Loader'
 import { api } from '@/services/api'
 import { format } from 'date-fns'
 import { ar } from 'date-fns/locale'
@@ -215,11 +215,7 @@ export default function AuditLogsPage() {
   }
 
   if (isLoading) {
-    return (
-      <div className="min-h-screen flex items-center justify-center">
-        <LoadingSpinner size="lg" />
-      </div>
-    )
+    return <PageLoader message="جاري تحميل سجل العمليات..." />
   }
 
   if (!isAuthenticated || !user) {
@@ -351,9 +347,7 @@ export default function AuditLogsPage() {
 
         {/* Logs List */}
         {loading ? (
-          <div className="flex justify-center py-12">
-            <LoadingSpinner size="lg" />
-          </div>
+          <SectionLoader message="جاري تحميل سجل العمليات..." />
         ) : logs.length === 0 ? (
           <div className="bg-white dark:bg-gray-800 rounded-lg shadow p-12 text-center">
             <p className="text-gray-500 dark:text-gray-400 text-lg">لا توجد سجلات</p>

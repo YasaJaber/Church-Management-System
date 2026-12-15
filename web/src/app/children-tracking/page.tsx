@@ -20,6 +20,7 @@ import {
 } from '@heroicons/react/24/outline'
 import ChildAvatar from '@/components/ChildAvatar'
 import PageBackButton from '@/components/ui/PageBackButton'
+import { PageLoader } from '@/components/ui/Loader'
 
 interface Child {
   _id: string
@@ -216,11 +217,7 @@ export default function ChildrenTrackingPage() {
   const displayClasses = filteredClasses.length > 0 ? filteredClasses : classStats
 
   if (loading) {
-    return (
-      <div className="flex justify-center items-center min-h-screen">
-        <div className="animate-spin rounded-full h-32 w-32 border-b-2 border-blue-600"></div>
-      </div>
-    )
+    return <PageLoader message="جاري تحميل بيانات المتابعة..." />
   }
 
   if (!user) {

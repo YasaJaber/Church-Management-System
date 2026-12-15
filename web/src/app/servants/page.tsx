@@ -11,6 +11,7 @@ import { useRouter } from 'next/navigation'
 import { toast } from 'react-hot-toast'
 import { classesAPI, servantsAPI } from '@/services/api'
 import PageBackButton from '@/components/ui/PageBackButton'
+import { PageLoader } from '@/components/ui/Loader'
 
 interface Servant {
   _id: string
@@ -174,11 +175,7 @@ export default function ServantsPage() {
   )
 
   if (loading) {
-    return (
-      <div className="flex justify-center items-center min-h-screen">
-        <div className="animate-spin rounded-full h-32 w-32 border-b-2 border-gray-900"></div>
-      </div>
-    )
+    return <PageLoader message="جاري تحميل بيانات الخدام..." />
   }
 
   return (

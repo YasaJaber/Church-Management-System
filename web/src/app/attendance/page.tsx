@@ -20,7 +20,7 @@ import {
   MagnifyingGlassIcon,
   XMarkIcon
 } from '@heroicons/react/24/outline'
-import LoadingSpinner from '@/components/ui/LoadingSpinner'
+import { ButtonLoader, PageLoader, SectionLoader } from '@/components/ui/Loader'
 import AttendanceModal from '@/components/AttendanceModal'
 import ChildAvatar from '@/components/ChildAvatar'
 import { useAttendanceSync, type SavedAttendance, type Status } from './useAttendanceSync'
@@ -551,14 +551,7 @@ export default function AttendancePage() {
   const attendanceRate = totalCount > 0 ? Math.round((presentCount / totalCount) * 100) : 0
 
   if (isLoading) {
-    return (
-      <div className="min-h-screen flex items-center justify-center">
-        <div className="text-center">
-          <LoadingSpinner size="lg" />
-          <p className="text-gray-600 mt-4">جاري تحميل بيانات الحضور...</p>
-        </div>
-      </div>
-    )
+    return <PageLoader message="جاري تحميل بيانات الحضور..." />
   }
 
   if (!isAuthenticated) {
@@ -664,10 +657,7 @@ export default function AttendancePage() {
                 className="btn-success w-full disabled:opacity-50"
               >
                 {saving ? (
-                  <>
-                    <LoadingSpinner size="sm" color="text-white" className="ml-2" />
-                    جاري الحفظ...
-                  </>
+                  <ButtonLoader>جاري الحفظ...</ButtonLoader>
                 ) : (
                   'تسجيل حضور الكل'
                 )}
@@ -723,10 +713,7 @@ export default function AttendancePage() {
         {/* Children List */}
         {loading ? (
           <div className="bg-white rounded-lg shadow p-8">
-            <div className="text-center">
-              <LoadingSpinner size="lg" />
-              <p className="text-gray-600 mt-4">جاري تحميل قائمة الأطفال...</p>
-            </div>
+            <SectionLoader message="جاري تحميل قائمة الأطفال..." />
           </div>
         ) : !selectedClass ? (
           <div className="bg-white rounded-lg shadow p-8">
@@ -926,10 +913,7 @@ export default function AttendancePage() {
                 className="flex-1 px-4 py-2 bg-red-600 text-white rounded-md hover:bg-red-700 disabled:opacity-50 transition-colors font-bold flex items-center justify-center gap-2"
               >
                 {deletingDay ? (
-                  <>
-                    <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-white"></div>
-                    جاري المسح...
-                  </>
+                  <ButtonLoader>جاري المسح...</ButtonLoader>
                 ) : (
                   <>
                     <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor" className="w-5 h-5">

@@ -18,7 +18,7 @@ import {
   DocumentCheckIcon,
   ExclamationTriangleIcon
 } from '@heroicons/react/24/outline'
-import LoadingSpinner from '@/components/ui/LoadingSpinner'
+import { ButtonLoader, PageLoader, SectionLoader, Spinner } from '@/components/ui/Loader'
 import PageBackButton from '@/components/ui/PageBackButton'
 import ServantsAttendanceModal from '@/components/ServantsAttendanceModal'
 import { servantsAPI, servantsAttendanceAPI } from '@/services/api'
@@ -447,9 +447,7 @@ export default function ServantsAttendancePage() {
             disabled={batchSaving || changedCount === 0}
             className="flex items-center gap-2 px-4 py-2 bg-blue-600 text-white rounded-md hover:bg-blue-700 disabled:bg-gray-400 transition-colors"
           >
-            {batchSaving && (
-              <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-white"></div>
-            )}
+            {batchSaving && <Spinner />}
             حفظ الحضور ({changedCount})
           </button>
           <button
@@ -543,14 +541,7 @@ export default function ServantsAttendancePage() {
   const attendanceRate = totalCount > 0 ? Math.round((presentCount / totalCount) * 100) : 0
 
   if (isLoading) {
-    return (
-      <div className="min-h-screen flex items-center justify-center">
-        <div className="text-center">
-          <LoadingSpinner size="lg" />
-          <p className="text-gray-600 mt-4">جاري تحميل بيانات الحضور...</p>
-        </div>
-      </div>
-    )
+    return <PageLoader message="جاري تحميل بيانات الحضور..." />
   }
 
   if (!isAuthenticated) {
@@ -618,10 +609,7 @@ export default function ServantsAttendancePage() {
                 className="btn-success w-full disabled:opacity-50"
               >
                 {saving ? (
-                  <>
-                    <LoadingSpinner size="sm" color="text-white" className="ml-2" />
-                    جاري الحفظ...
-                  </>
+                  <ButtonLoader>جاري الحفظ...</ButtonLoader>
                 ) : (
                   'تسجيل حضور الكل'
                 )}
@@ -662,10 +650,7 @@ export default function ServantsAttendancePage() {
         {/* Servants List */}
         {loading ? (
           <div className="bg-white rounded-lg shadow p-8">
-            <div className="text-center">
-              <LoadingSpinner size="lg" />
-              <p className="text-gray-600 mt-4">جاري تحميل قائمة الخدام...</p>
-            </div>
+            <SectionLoader message="جاري تحميل قائمة الخدام..." />
           </div>
         ) : servants.length === 0 ? (
           <div className="bg-white rounded-lg shadow p-8">

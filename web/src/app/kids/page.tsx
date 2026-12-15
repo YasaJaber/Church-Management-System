@@ -11,7 +11,7 @@ import {
   MagnifyingGlassIcon,
   UserGroupIcon,
 } from '@heroicons/react/24/outline'
-import LoadingSpinner from '@/components/ui/LoadingSpinner'
+import { PageLoader } from '@/components/ui/Loader'
 import PageBackButton from '@/components/ui/PageBackButton'
 import AddKidForm from '@/components/AddKidForm'
 import KidCard from '@/components/KidCard'
@@ -98,14 +98,7 @@ export default function KidsPage() {
   )
 
   if (isLoading || loading) {
-    return (
-      <div className="min-h-screen flex items-center justify-center bg-gray-50">
-        <div className="text-center">
-          <LoadingSpinner size="lg" />
-          <p className="text-gray-600 mt-4">جاري تحميل البيانات...</p>
-        </div>
-      </div>
-    )
+    return <PageLoader message="جاري تحميل البيانات..." />
   }
 
   if (!isAuthenticated) {

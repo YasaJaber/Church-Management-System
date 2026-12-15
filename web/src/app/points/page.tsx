@@ -21,7 +21,7 @@ import {
 } from '@heroicons/react/24/outline'
 import ChildAvatar from '@/components/ChildAvatar'
 import PageBackButton from '@/components/ui/PageBackButton'
-import LoadingSpinner from '@/components/ui/LoadingSpinner'
+import { PageLoader, SectionLoader } from '@/components/ui/Loader'
 import { useAuth } from '@/context/AuthContextSimple'
 import { classesAPI, pointsAPI } from '@/services/api'
 
@@ -355,7 +355,7 @@ export default function PointsPage() {
   }
 
   if (isLoading || (!isAuthenticated && loading)) {
-    return <div className="min-h-screen flex items-center justify-center"><LoadingSpinner size="lg" /></div>
+    return <PageLoader message="جاري تحميل نظام النقاط..." />
   }
 
   return (
@@ -436,7 +436,7 @@ export default function PointsPage() {
         </section>
 
         {loading ? (
-          <div className="flex min-h-[360px] items-center justify-center"><LoadingSpinner size="lg" /></div>
+          <SectionLoader message="جاري تحميل نقاط الفصل..." className="min-h-[360px]" />
         ) : dashboard ? (
           <>
             <section className="mt-6 grid grid-cols-2 gap-3 lg:grid-cols-4">

@@ -277,7 +277,7 @@ web/
 │   │   ├── AdvancedCharts.tsx        # Advanced charts
 │   │   ├── Navbar.tsx                # Navigation bar
 │   │   ├── Sidebar.tsx               # Sidebar navigation
-│   │   ├── LoadingSpinner.tsx        # Loading component
+│   │   ├── Loader.tsx                # Unified page, section and button loaders
 │   │   └── ui/                       # UI components
 │   │       ├── Button.tsx
 │   │       ├── Input.tsx

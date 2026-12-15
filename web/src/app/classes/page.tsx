@@ -14,6 +14,7 @@ import ChildAvatar from '@/components/ChildAvatar'
 import ChildPagination from '@/components/ui/ChildPagination'
 import { classesAPI } from '@/services/api'
 import PageBackButton from '@/components/ui/PageBackButton'
+import { PageLoader, SectionLoader } from '@/components/ui/Loader'
 
 const stages: Record<string, string> = {
   Nursery: 'حضانة', Primary: 'ابتدائي', Preparatory: 'إعدادي', Secondary: 'ثانوي', Coaching: 'كوتشينج',
@@ -146,11 +147,7 @@ export default function ClassesPage() {
   )
 
   if (loading) {
-    return (
-      <div className="flex justify-center items-center min-h-screen">
-        <div className="animate-spin rounded-full h-32 w-32 border-b-2 border-gray-900"></div>
-      </div>
-    )
+    return <PageLoader message="جاري تحميل بيانات الفصول..." />
   }
 
   return (
@@ -291,7 +288,7 @@ export default function ClassesPage() {
                   الأطفال المسجلين ({groups.find(g => g._id === selectedClass._id)?.count ?? '…'})
                 </h3>
                 <div className="max-h-64 overflow-y-auto px-1">
-                  {error ? <p>تعذر تحميل الأطفال</p> : loadingChildren ? <p>جارٍ التحميل…</p> : children.length > 0 ? (
+                  {error ? <p>تعذر تحميل الأطفال</p> : loadingChildren ? <SectionLoader message="جاري تحميل الأطفال..." className="!py-6" /> : children.length > 0 ? (
                     <ul className="divide-y divide-gray-200">
                       {children.map((child) => (
                         <li key={child._id} className="flex items-center gap-3 py-2">

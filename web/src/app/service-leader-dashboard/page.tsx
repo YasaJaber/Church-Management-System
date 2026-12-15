@@ -12,6 +12,7 @@ import { useRouter } from 'next/navigation'
 import Link from 'next/link'
 import { API_BASE_URL, api } from '@/services/api'
 import PageBackButton from '@/components/ui/PageBackButton'
+import { ButtonLoader, PageLoader } from '@/components/ui/Loader'
 
 interface DashboardStats {
   children: {
@@ -195,11 +196,7 @@ export default function ServiceLeaderDashboard() {
   }
 
   if (loading) {
-    return (
-      <div className="flex justify-center items-center min-h-screen">
-        <div className="animate-spin rounded-full h-32 w-32 border-b-2 border-blue-600"></div>
-      </div>
-    )
+    return <PageLoader message="جاري تحميل لوحة التحكم..." />
   }
 
   return (
@@ -356,7 +353,7 @@ export default function ServiceLeaderDashboard() {
             disabled={resetLoading}
             className="bg-red-600 text-white px-6 py-2 rounded-lg hover:bg-red-700 disabled:opacity-50 transition-colors lg:col-start-3"
           >
-            {resetLoading ? 'جاري إعادة التعيين...' : 'إعادة تعيين كل الفصول'}
+            {resetLoading ? <ButtonLoader>جاري إعادة التعيين...</ButtonLoader> : 'إعادة تعيين كل الفصول'}
           </button>
         </div>
       </div>
@@ -369,7 +366,7 @@ export default function ServiceLeaderDashboard() {
             disabled={loading}
             className="bg-blue-600 text-white px-6 py-2 rounded-lg hover:bg-blue-700 disabled:opacity-50 transition-colors"
           >
-            {loading ? 'جاري التحديث...' : 'تحديث البيانات'}
+            {loading ? <ButtonLoader>جاري التحديث...</ButtonLoader> : 'تحديث البيانات'}
           </button>
           <div className="text-sm text-gray-600">
             آخر تحديث: {new Date().toLocaleTimeString('ar-EG')}

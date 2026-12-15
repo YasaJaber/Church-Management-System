@@ -8,7 +8,7 @@ import { useAuth } from '@/context/AuthContextSimple'
 import { ExportAttendanceTeacher } from '@/components/ExportAttendanceTeacher'
 import { ExportAttendanceAdmin } from '@/components/ExportAttendanceAdmin'
 import { useRouter } from 'next/navigation'
-import LoadingSpinner from '@/components/ui/LoadingSpinner'
+import { PageLoader } from '@/components/ui/Loader'
 import Image from 'next/image'
 import PageBackButton from '@/components/ui/PageBackButton'
 
@@ -23,14 +23,7 @@ export default function ExportAttendancePage() {
   }, [isAuthenticated, isLoading, router])
 
   if (isLoading) {
-    return (
-      <div className="flex items-center justify-center min-h-screen">
-        <div className="text-center">
-          <LoadingSpinner size="lg" />
-          <p className="text-gray-600 mt-4">جاري التحميل...</p>
-        </div>
-      </div>
-    )
+    return <PageLoader message="جاري التحميل..." />
   }
 
   if (!user) {

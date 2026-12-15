@@ -23,7 +23,7 @@ import {
   MagnifyingGlassIcon,
   ArrowPathIcon
 } from '@heroicons/react/24/outline'
-import LoadingSpinner from '@/components/ui/LoadingSpinner'
+import { PageLoader } from '@/components/ui/Loader'
 import ChildAvatar from '@/components/ChildAvatar'
 
 interface AbsentChild {
@@ -192,14 +192,7 @@ export default function PastoralCarePage() {
   const quickStats = getQuickStats()
 
   if (isLoading || loading) {
-    return (
-      <div className="min-h-screen flex items-center justify-center">
-        <div className="text-center">
-          <LoadingSpinner size="lg" />
-          <p className="text-gray-600 mt-4">جاري تحميل قائمة الافتقاد...</p>
-        </div>
-      </div>
-    )
+    return <PageLoader message="جاري تحميل قائمة الافتقاد..." />
   }
 
   if (!isAuthenticated) {

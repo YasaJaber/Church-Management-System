@@ -11,6 +11,7 @@ import { useRouter } from 'next/navigation'
 import { api } from '@/services/api'
 import PageBackButton from '@/components/ui/PageBackButton'
 import useSWR from 'swr'
+import { PageLoader } from '@/components/ui/Loader'
 
 interface AttendanceStats {
   totalChildren: number
@@ -58,11 +59,7 @@ export default function StatisticsPage() {
 
   if (error) return <div className="p-6 text-center" role="alert">تعذر تحميل الإحصائيات. <button onClick={() => mutate()}>إعادة المحاولة</button></div>
   if (!stats) {
-    return (
-      <div className="flex justify-center items-center min-h-screen bg-gray-50 dark:bg-gray-900">
-        <div className="animate-spin rounded-full h-32 w-32 border-b-2 border-primary-600"></div>
-      </div>
-    )
+    return <PageLoader message="جاري تحميل الإحصائيات..." />
   }
 
   const { weeklyStats: weeklyData, classStats } = stats

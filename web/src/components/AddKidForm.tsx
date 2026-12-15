@@ -8,7 +8,7 @@ import {
   XMarkIcon,
   ArrowUpTrayIcon,
 } from '@heroicons/react/24/outline'
-import LoadingSpinner from '@/components/ui/LoadingSpinner'
+import { ButtonLoader } from '@/components/ui/Loader'
 import { kidsAPI } from '@/services/api'
 
 interface AddKidFormProps {
@@ -264,10 +264,7 @@ export default function AddKidForm({ onSuccess, onCancel }: AddKidFormProps) {
           className="px-6 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-2"
         >
           {isUploading ? (
-            <>
-              <LoadingSpinner size="sm" />
-              <span>جاري الرفع...</span>
-            </>
+            <ButtonLoader>جاري الرفع...</ButtonLoader>
           ) : (
             <>
               <ArrowUpTrayIcon className="w-5 h-5" />

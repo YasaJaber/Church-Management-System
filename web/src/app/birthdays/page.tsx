@@ -13,7 +13,7 @@ import {
   CalendarIcon,
   GiftIcon,
 } from '@heroicons/react/24/outline'
-import LoadingSpinner from '@/components/ui/LoadingSpinner'
+import { ButtonLoader, PageLoader } from '@/components/ui/Loader'
 import ChildAvatar from '@/components/ChildAvatar'
 import PageBackButton from '@/components/ui/PageBackButton'
 import { childrenAPI } from '@/services/api'
@@ -146,14 +146,7 @@ export default function BirthdaysPage() {
   }
 
   if (isLoading || loading) {
-    return (
-      <div className="min-h-screen flex items-center justify-center">
-        <div className="text-center">
-          <LoadingSpinner size="lg" />
-          <p className="text-gray-600 mt-4">جاري تحميل أعياد الميلاد...</p>
-        </div>
-      </div>
-    )
+    return <PageLoader message="جاري تحميل أعياد الميلاد..." />
   }
 
   if (!isAuthenticated) {
@@ -226,8 +219,12 @@ export default function BirthdaysPage() {
                 disabled={delivering !== null}
                 className="flex-shrink-0 inline-flex items-center gap-2 bg-white text-pink-600 font-semibold px-4 py-2 rounded-lg shadow hover:bg-pink-50 disabled:opacity-60"
               >
-                <GiftIcon className="w-5 h-5" />
-                {delivering === 'all' ? 'جاري التسليم...' : 'تم التسليم لجميع الأطفال'}
+                {delivering === 'all' ? <ButtonLoader>جاري التسليم...</ButtonLoader> : (
+                  <>
+                    <GiftIcon className="w-5 h-5" />
+                    تم التسليم لجميع الأطفال
+                  </>
+                )}
               </button>
             )}
           </div>
@@ -334,8 +331,12 @@ export default function BirthdaysPage() {
                           disabled={delivering !== null}
                           className="mt-4 w-full inline-flex items-center justify-center gap-2 bg-pink-600 text-white text-sm font-semibold py-2 rounded-lg hover:bg-pink-700 disabled:opacity-60"
                         >
-                          <GiftIcon className="w-4 h-4" />
-                          {delivering === child._id ? 'جاري الحفظ...' : 'تم تسليم الهدية'}
+                          {delivering === child._id ? <ButtonLoader>جاري الحفظ...</ButtonLoader> : (
+                            <>
+                              <GiftIcon className="w-4 h-4" />
+                              تم تسليم الهدية
+                            </>
+                          )}
                         </button>
                       </div>
                     ))}

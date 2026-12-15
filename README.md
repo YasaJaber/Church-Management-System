@@ -457,7 +457,7 @@ web/
 │   │   ├── AdvancedCharts.tsx
 │   │   ├── ErrorBoundary.tsx  # Global error handling component
 │   │   └── ui/               # UI components
-│   │       ├── LoadingSpinner.tsx  # Reusable loading spinner
+│   │       ├── Loader.tsx          # Unified page, section and button loaders
 │   │       └── ThemeToggle.tsx     # Dark mode toggle button
 │   ├── context/              # React Context
 │   │   ├── AuthContext.tsx

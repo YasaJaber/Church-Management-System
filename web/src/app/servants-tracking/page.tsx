@@ -23,7 +23,7 @@ import {
   EyeIcon,
   CalendarDaysIcon
 } from '@heroicons/react/24/outline'
-import LoadingSpinner from '@/components/ui/LoadingSpinner'
+import { PageLoader, SectionLoader } from '@/components/ui/Loader'
 import { servantsAPI } from '@/services/api'
 
 interface Servant {
@@ -210,7 +210,7 @@ export default function ServantsTrackingPage() {
   })
 
   if (loading) {
-    return <LoadingSpinner size="lg" className="w-full min-h-screen" />
+    return <PageLoader message="جاري تحميل بيانات الخدام..." />
   }
 
   return (
@@ -301,9 +301,7 @@ export default function ServantsTrackingPage() {
               </div>
               
               {followUpLoading ? (
-                <div className="flex justify-center py-8">
-                  <LoadingSpinner />
-                </div>
+                <SectionLoader message="جاري تحميل قائمة الافتقاد..." />
               ) : servantsNeedingFollowUp.length === 0 ? (
                 <div className="text-center py-8">
                   <CheckCircleIcon className="h-12 w-12 text-green-500 mx-auto mb-4" />
@@ -383,10 +381,7 @@ export default function ServantsTrackingPage() {
         {/* Servants List */}
         {loading ? (
           <div className="bg-white rounded-lg shadow p-8">
-            <div className="text-center">
-              <LoadingSpinner size="lg" />
-              <p className="text-gray-600 mt-4">جاري تحميل قائمة الخدام...</p>
-            </div>
+            <SectionLoader message="جاري تحميل قائمة الخدام..." />
           </div>
         ) : filteredServants.length === 0 ? (
           <div className="bg-white rounded-lg shadow p-8">
@@ -469,9 +464,7 @@ export default function ServantsTrackingPage() {
 
             <div className="p-6">
               {statsLoading ? (
-                <div className="flex justify-center py-8">
-                  <LoadingSpinner />
-                </div>
+                <SectionLoader message="جاري تحميل الإحصائيات..." />
               ) : servantStats ? (
                 <div className="space-y-6">
                   {/* Summary Statistics */}

@@ -10,7 +10,7 @@ import { useAuth } from '@/context/AuthContextSimple'
 import { useRouter } from 'next/navigation'
 import { toast } from 'react-hot-toast'
 import { EyeIcon, EyeSlashIcon } from '@heroicons/react/24/outline'
-import LoadingSpinner from '@/components/ui/LoadingSpinner'
+import { ButtonLoader, PageLoader } from '@/components/ui/Loader'
 
 export default function LoginPage() {
   const { login, isAuthenticated, isLoading } = useAuth()
@@ -64,21 +64,9 @@ export default function LoginPage() {
     }))
   }
 
-  // Show loading if checking authentication
-  if (isLoading) {
-    return (
-      <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-blue-50 to-indigo-100">
-        <div className="text-center">
-          <LoadingSpinner size="lg" />
-          <p className="text-gray-600 mt-4">جاري التحقق من المصادقة...</p>
-        </div>
-      </div>
-    )
-  }
-
-  // Don't render login form if already authenticated
-  if (isAuthenticated) {
-    return null
+  // Stays up after signing in too, until the dashboard is ready
+  if (isLoading || isAuthenticated) {
+    return <PageLoader message="جاري التحقق من المصادقة..." />
   }
 
   return (
@@ -189,10 +177,7 @@ export default function LoginPage() {
               className="w-full btn-primary flex items-center justify-center relative"
             >
               {isSubmitting ? (
-                <>
-                  <LoadingSpinner size="sm" color="text-white" className="ml-2" />
-                  جاري تسجيل الدخول...
-                </>
+                <ButtonLoader>جاري تسجيل الدخول...</ButtonLoader>
               ) : (
                 'تسجيل الدخول'
               )}

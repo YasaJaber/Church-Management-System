@@ -1,0 +1,155 @@
+/* Navy and gold are the church colours from tailwind.config.js. */
+.medallion {
+  --navy: #1e40af;
+  --blue: #3b82f6;
+  --gold: #d4af37;
+  --track: rgba(30, 64, 175, 0.12);
+  --halo: rgba(59, 130, 246, 0.2);
+  position: relative;
+  flex: none;
+  width: var(--size);
+  height: var(--size);
+}
+
+:global(.dark) .medallion {
+  --navy: #3b82f6;
+  --blue: #93c5fd;
+  --gold: #f0cf65;
+  --track: rgba(147, 197, 253, 0.14);
+  --halo: rgba(96, 165, 250, 0.24);
+}
+
+.large {
+  --size: 152px;
+  --ring: 5px;
+}
+
+.medium {
+  --size: 92px;
+  --ring: 3.5px;
+}
+
+.halo,
+.track,
+.orbit,
+.orbit::before,
+.orbit::after,
+.counterOrbit,
+.disc {
+  position: absolute;
+  border-radius: 50%;
+}
+
+.halo {
+  inset: -22%;
+  background: radial-gradient(closest-side, var(--halo) 55%, transparent);
+  animation: glow 2.4s ease-in-out infinite;
+}
+
+.track {
+  inset: 0;
+  border: var(--ring) solid var(--track);
+}
+
+/* Outer ring: a navy tail that brightens into a gold head. */
+.orbit {
+  inset: 0;
+  animation: turn 1.4s linear infinite;
+}
+
+.orbit::before {
+  content: '';
+  inset: 0;
+  background: conic-gradient(transparent 12%, var(--navy) 45%, var(--blue) 70%, var(--gold) 96%);
+  -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - var(--ring)), #000 calc(100% - var(--ring) + 0.5px));
+  mask: radial-gradient(farthest-side, transparent calc(100% - var(--ring)), #000 calc(100% - var(--ring) + 0.5px));
+}
+
+.orbit::after {
+  content: '';
+  top: calc(var(--ring) * -0.4);
+  left: calc(50% - var(--ring) * 0.9);
+  width: calc(var(--ring) * 1.8);
+  height: calc(var(--ring) * 1.8);
+  background: var(--gold);
+  box-shadow: 0 0 calc(var(--ring) * 2.4) var(--gold);
+}
+
+/* Inner hairline: two gold arcs turning the other way. */
+.counterOrbit {
+  inset: 8.5%;
+  background: conic-gradient(transparent 5%, var(--gold) 38%, transparent 40% 55%, var(--gold) 88%, transparent 90%);
+  -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 1.5px), #000 calc(100% - 1px));
+  mask: radial-gradient(farthest-side, transparent calc(100% - 1.5px), #000 calc(100% - 1px));
+  animation: turn 3.6s linear infinite reverse;
+}
+
+/* Cream in both themes: the emblem's dark armour disappears on a dark disc. */
+.disc {
+  inset: 14%;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  background: radial-gradient(circle at 50% 35%, #ffffff, #fefbf3 55%, #f3e8c8);
+  box-shadow: 0 6px 18px rgba(30, 64, 175, 0.18), inset 0 0 0 1px rgba(212, 175, 55, 0.45);
+}
+
+.emblem {
+  width: 86%;
+  height: auto;
+  animation: breathe 2.4s ease-in-out infinite;
+}
+
+.spinner {
+  display: inline-block;
+  flex: none;
+  width: 1.15em;
+  height: 1.15em;
+  border-radius: 50%;
+  vertical-align: -0.2em;
+  background: conic-gradient(transparent 12%, currentColor 96%);
+  -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 2.5px), #000 calc(100% - 2px));
+  mask: radial-gradient(farthest-side, transparent calc(100% - 2.5px), #000 calc(100% - 2px));
+  animation: turn 0.8s linear infinite;
+}
+
+@keyframes turn {
+  to {
+    transform: rotate(1turn);
+  }
+}
+
+@keyframes breathe {
+  0%,
+  100% {
+    transform: scale(0.97);
+  }
+
+  50% {
+    transform: scale(1.04);
+  }
+}
+
+@keyframes glow {
+  0%,
+  100% {
+    opacity: 0.55;
+  }
+
+  50% {
+    opacity: 1;
+  }
+}
+
+/* Keep a sign of activity without the movement. */
+@media (prefers-reduced-motion: reduce) {
+  .orbit,
+  .counterOrbit,
+  .spinner {
+    animation: glow 2.4s ease-in-out infinite;
+  }
+
+  .emblem {
+    animation: none;
+  }
+}

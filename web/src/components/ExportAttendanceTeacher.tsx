@@ -4,6 +4,7 @@ import React, { useState } from 'react'
 import { toast } from 'react-hot-toast'
 import { attendanceExportService } from '@/services/attendanceExportService'
 import { generateAttendancePDF } from '@/utils/exportToPDF'
+import { ButtonLoader } from '@/components/ui/Loader'
 
 export const ExportAttendanceTeacher: React.FC = () => {
   const [fromDate, setFromDate] = useState('')
@@ -97,7 +98,7 @@ export const ExportAttendanceTeacher: React.FC = () => {
           disabled={isLoading}
           className="w-full bg-blue-600 hover:bg-blue-700 text-white font-bold py-3 px-4 rounded-md transition duration-200 disabled:bg-gray-400 disabled:cursor-not-allowed"
         >
-          {isLoading ? 'جاري التصدير...' : 'تصدير PDF'}
+          {isLoading ? <ButtonLoader>جاري التصدير...</ButtonLoader> : 'تصدير PDF'}
         </button>
       </div>
     </div>

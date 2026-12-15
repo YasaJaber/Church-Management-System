@@ -12,6 +12,7 @@ import { useRouter } from 'next/navigation'
 import { api, classesAPI, API_BASE_URL } from '@/services/api'
 import ChildAvatar from '@/components/ChildAvatar'
 import PageBackButton from '@/components/ui/PageBackButton'
+import { ButtonLoader, PageLoader } from '@/components/ui/Loader'
 
 interface ConsecutiveChild {
   name: string
@@ -295,12 +296,7 @@ export default function ConsecutiveAttendancePage() {
   }
 
   if (loading && classesData.length === 0) {
-    return (
-      <div className="flex justify-center items-center min-h-screen">
-        <div className="animate-spin rounded-full h-32 w-32 border-b-2 border-blue-600"></div>
-        <div className="ml-4 text-gray-600">جاري تحميل بيانات المواظبة...</div>
-      </div>
-    )
+    return <PageLoader message="جاري تحميل بيانات المواظبة..." />
   }
 
   return (
@@ -363,7 +359,7 @@ export default function ConsecutiveAttendancePage() {
                 disabled={loading}
                 className="bg-blue-600 text-white px-4 py-2 rounded-lg hover:bg-blue-700 disabled:opacity-50 transition-colors w-full"
               >
-                {loading ? 'جاري التحديث...' : 'تحديث البيانات'}
+                {loading ? <ButtonLoader>جاري التحديث...</ButtonLoader> : 'تحديث البيانات'}
               </button>
             </div>
 
@@ -374,7 +370,7 @@ export default function ConsecutiveAttendancePage() {
                 className="bg-red-600 text-white px-4 py-2 rounded-lg hover:bg-red-700 disabled:opacity-50 transition-colors w-full"
                 title={selectedClass ? 'إعادة تعيين المواظبة للفصل المحدد' : 'إعادة تعيين المواظبة لجميع الفصول'}
               >
-                {loading ? 'جاري التعيين...' : selectedClass ? '🔄 إعادة تعيين الفصل المحدد' : '🔄 إعادة تعيين كل الفصول'}
+                {loading ? <ButtonLoader>جاري التعيين...</ButtonLoader> : selectedClass ? '🔄 إعادة تعيين الفصل المحدد' : '🔄 إعادة تعيين كل الفصول'}
               </button>
             </div>
           </div>
@@ -402,14 +398,14 @@ export default function ConsecutiveAttendancePage() {
               disabled={loading}
               className="bg-green-600 text-white px-6 py-3 rounded-lg hover:bg-green-700 disabled:opacity-50 transition-colors text-lg"
             >
-              {loading ? 'جاري التحديث...' : '🔄 تحديث البيانات'}
+              {loading ? <ButtonLoader>جاري التحديث...</ButtonLoader> : '🔄 تحديث البيانات'}
             </button>
             <button
               onClick={handleResetConsecutiveAttendance}
               disabled={loading}
               className="bg-red-600 text-white px-6 py-3 rounded-lg hover:bg-red-700 disabled:opacity-50 transition-colors text-lg"
             >
-              {loading ? 'جاري إعادة التعيين...' : '🔄 إعادة تعيين المواظبة (بعد توزيع الجوائز)'}
+              {loading ? <ButtonLoader>جاري إعادة التعيين...</ButtonLoader> : '🔄 إعادة تعيين المواظبة (بعد توزيع الجوائز)'}
             </button>
           </div>
         </div>
@@ -605,10 +601,7 @@ export default function ConsecutiveAttendancePage() {
                               className="bg-gradient-to-r from-green-500 to-emerald-600 text-white px-4 py-2 rounded-lg hover:from-green-600 hover:to-emerald-700 disabled:opacity-50 disabled:cursor-not-allowed transition-all duration-200 text-sm font-medium flex items-center gap-2"
                             >
                               {deliveryLoading === child.childId ? (
-                                <>
-                                  <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-white"></div>
-                                  جاري التسليم...
-                                </>
+                                <ButtonLoader>جاري التسليم...</ButtonLoader>
                               ) : (
                                 <>
                                   🎁 تم تسليم الهدية

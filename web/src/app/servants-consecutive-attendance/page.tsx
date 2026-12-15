@@ -8,6 +8,7 @@ import { useAuth } from '@/context/AuthContextSimple'
 import { useRouter } from 'next/navigation'
 import { API_BASE_URL } from '@/services/api'
 import PageBackButton from '@/components/ui/PageBackButton'
+import { ButtonLoader, PageLoader } from '@/components/ui/Loader'
 
 interface ConsecutiveServant {
   servantId: string
@@ -217,14 +218,7 @@ export default function ServantsConsecutiveAttendancePage() {
   }
 
   if (loading && servantsData.length === 0) {
-    return (
-      <div className="min-h-screen bg-gradient-to-br from-blue-50 to-indigo-100 flex items-center justify-center">
-        <div className="text-center">
-          <div className="animate-spin rounded-full h-16 w-16 border-b-4 border-indigo-600 mx-auto"></div>
-          <p className="mt-4 text-gray-700 font-medium">جاري تحميل بيانات المواظبة...</p>
-        </div>
-      </div>
-    )
+    return <PageLoader message="جاري تحميل بيانات المواظبة..." />
   }
 
   if (error) {
@@ -453,10 +447,7 @@ export default function ServantsConsecutiveAttendancePage() {
                           className="bg-gradient-to-r from-green-500 to-emerald-600 text-white px-4 py-2 rounded-lg hover:from-green-600 hover:to-emerald-700 disabled:opacity-50 disabled:cursor-not-allowed transition-all duration-200 text-sm font-medium flex items-center gap-2"
                         >
                           {deliveryLoading === servant.servantId ? (
-                            <>
-                              <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-white"></div>
-                              جاري التسليم...
-                            </>
+                            <ButtonLoader>جاري التسليم...</ButtonLoader>
                           ) : (
                             <>
                               🎁 تسليم المكافأة

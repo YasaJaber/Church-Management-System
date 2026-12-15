@@ -20,7 +20,7 @@ import {
   XCircleIcon,
   ClockIcon
 } from '@heroicons/react/24/outline'
-import LoadingSpinner from '@/components/ui/LoadingSpinner'
+import { PageLoader, SectionLoader } from '@/components/ui/Loader'
 import ChildAvatar from '@/components/ChildAvatar'
 import { useChildPages } from '@/hooks/useChildPages'
 import ChildPagination from '@/components/ui/ChildPagination'
@@ -191,14 +191,7 @@ export default function IndividualTrackingPage() {
   }
 
   if (isLoading) {
-    return (
-      <div className="min-h-screen flex items-center justify-center">
-        <div className="text-center">
-          <LoadingSpinner size="lg" />
-          <p className="text-gray-600 mt-4">جاري تحميل البيانات...</p>
-        </div>
-      </div>
-    )
+    return <PageLoader message="جاري تحميل البيانات..." />
   }
 
   if (!isAuthenticated) {
@@ -253,7 +246,7 @@ export default function IndividualTrackingPage() {
         {/* Children Grid */}
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
           {error ? <p role="alert">تعذر تحميل الأطفال. <button onClick={() => refresh()}>إعادة المحاولة</button></p>
-            : loading ? <LoadingSpinner size="lg" className="col-span-full py-12" /> : filteredChildren.length === 0 ? (
+            : loading ? <SectionLoader message="جاري تحميل الأطفال..." className="col-span-full" /> : filteredChildren.length === 0 ? (
             <div className="col-span-full text-center py-12">
               <p className="text-gray-500 text-lg">لا توجد أطفال متاحين</p>
             </div>
@@ -320,10 +313,7 @@ export default function IndividualTrackingPage() {
               </div>
 
               {statsLoading ? (
-                <div className="text-center py-12">
-                  <LoadingSpinner size="lg" />
-                  <p className="text-gray-600 mt-4">جاري تحميل الإحصائيات...</p>
-                </div>
+                <SectionLoader message="جاري تحميل الإحصائيات..." />
               ) : childStats ? (
                 <div className="space-y-6">
                   {/* Summary Cards */}

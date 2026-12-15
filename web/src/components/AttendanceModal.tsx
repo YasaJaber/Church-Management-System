@@ -4,6 +4,7 @@ import { useState } from 'react'
 import { toast } from 'react-hot-toast'
 import { CheckCircleIcon, XCircleIcon, XMarkIcon, TrashIcon } from '@heroicons/react/24/outline'
 import ChildAvatar from './ChildAvatar'
+import { ButtonLoader } from '@/components/ui/Loader'
 
 interface AttendanceModalProps {
   isOpen: boolean
@@ -195,7 +196,7 @@ export default function AttendanceModal({ isOpen, onClose, child, onSave, onDele
             disabled={!selectedStatus || saving || deleting}
             className="flex-1 bg-blue-600 text-white py-2 px-4 rounded-lg hover:bg-blue-700 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
           >
-            {saving ? 'جاري الحفظ...' : 'حفظ'}
+            {saving ? <ButtonLoader>جاري الحفظ...</ButtonLoader> : 'حفظ'}
           </button>
           
           {/* زر مسح الحضور - يظهر فقط إذا كان الطفل له تسجيل حضور */}
@@ -207,7 +208,7 @@ export default function AttendanceModal({ isOpen, onClose, child, onSave, onDele
               title="مسح تسجيل الحضور"
             >
               {deleting ? (
-                'جاري المسح...'
+                <ButtonLoader>جاري المسح...</ButtonLoader>
               ) : (
                 <>
                   <TrashIcon className="w-4 h-4" />

@@ -8,7 +8,7 @@ export const dynamic = 'force-dynamic'
 import { useAuth } from '@/context/AuthContextSimple'
 import { useRouter } from 'next/navigation'
 import { useEffect, useState } from 'react'
-import LoadingSpinner from '@/components/ui/LoadingSpinner'
+import { PageLoader, Spinner } from '@/components/ui/Loader'
 import { api } from '@/services/api'
 import { EnhancedStorage } from '@/utils/storage'
 import logger from '@/utils/logger'
@@ -172,26 +172,12 @@ export default function DashboardPage() {
   }
 
   if (isLoading) {
-    return (
-      <div className="min-h-screen flex items-center justify-center">
-        <div className="text-center">
-          <LoadingSpinner size="lg" />
-          <p className="text-gray-600 mt-4">جاري التحميل...</p>
-        </div>
-      </div>
-    )
+    return <PageLoader message="جاري التحميل..." />
   }
 
   if (!isAuthenticated || !user) {
     logger.debug('🚨 إعادة توجيه للتسجيل - isAuthenticated:', isAuthenticated, 'user:', user)
-    return (
-      <div className="min-h-screen flex items-center justify-center">
-        <div className="text-center">
-          <LoadingSpinner size="lg" />
-          <p className="text-gray-600 mt-4">جاري إعادة التوجيه...</p>
-        </div>
-      </div>
-    )
+    return <PageLoader message="جاري إعادة التوجيه..." />
   }
 
   return (
@@ -303,7 +289,7 @@ export default function DashboardPage() {
                   </dt>
                   <dd className="text-lg font-medium text-gray-900">
                     {loadingStats ? (
-                      <div className="animate-pulse">--</div>
+                      <Spinner className="text-blue-600" />
                     ) : !isAuthenticated ? (
                       <span className="text-amber-600">سجل دخولك لعرض البيانات</span>
                     ) : stats?.totalChildren === 0 ? (
@@ -332,7 +318,7 @@ export default function DashboardPage() {
                   </dt>
                   <dd className="text-lg font-medium text-gray-900">
                     {loadingStats ? (
-                      <div className="animate-pulse">--</div>
+                      <Spinner className="text-blue-600" />
                     ) : !isAuthenticated ? (
                       <span className="text-amber-600">سجل دخولك لعرض البيانات</span>
                     ) : stats?.todayAttendance === 0 && stats?.totalChildren === 0 ? (
@@ -361,7 +347,7 @@ export default function DashboardPage() {
                   </dt>
                   <dd className="text-lg font-medium text-gray-900">
                     {loadingStats ? (
-                      <div className="animate-pulse">--</div>
+                      <Spinner className="text-blue-600" />
                     ) : !isAuthenticated ? (
                       <span className="text-amber-600">سجل دخولك لعرض البيانات</span>
                     ) : stats?.todayAbsence === 0 && stats?.totalChildren === 0 ? (
@@ -390,7 +376,7 @@ export default function DashboardPage() {
                   </dt>
                   <dd className="text-lg font-medium text-gray-900">
                     {loadingStats ? (
-                      <div className="animate-pulse">--</div>
+                      <Spinner className="text-blue-600" />
                     ) : !isAuthenticated ? (
                       <span className="text-amber-600">سجل دخولك لعرض البيانات</span>
                     ) : stats?.attendanceRate === 0 && stats?.totalChildren === 0 ? (

@@ -3,6 +3,7 @@
 import { useState } from 'react'
 import { toast } from 'react-hot-toast'
 import { CheckCircleIcon, XCircleIcon, XMarkIcon, TrashIcon } from '@heroicons/react/24/outline'
+import { ButtonLoader } from '@/components/ui/Loader'
 
 interface ServantsAttendanceModalProps {
   isOpen: boolean
@@ -202,7 +203,7 @@ export default function ServantsAttendanceModal({
             disabled={!selectedStatus || saving || deleting}
             className="flex-1 bg-blue-600 text-white py-2 px-4 rounded-lg hover:bg-blue-700 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
           >
-            {saving ? 'جاري الحفظ...' : 'تسجيل'}
+            {saving ? <ButtonLoader>جاري الحفظ...</ButtonLoader> : 'تسجيل'}
           </button>
           
           {/* زر مسح الحضور - يظهر فقط إذا كان الخادم له تسجيل حضور */}
@@ -213,8 +214,12 @@ export default function ServantsAttendanceModal({
               className="bg-red-600 text-white py-2 px-4 rounded-lg hover:bg-red-700 disabled:opacity-50 disabled:cursor-not-allowed transition-colors flex items-center gap-2"
               title="مسح تسجيل الحضور"
             >
-              <TrashIcon className="w-4 h-4" />
-              {deleting ? 'جاري المسح...' : 'مسح'}
+              {deleting ? <ButtonLoader>جاري المسح...</ButtonLoader> : (
+                <>
+                  <TrashIcon className="w-4 h-4" />
+                  مسح
+                </>
+              )}
             </button>
           )}
         </div>
