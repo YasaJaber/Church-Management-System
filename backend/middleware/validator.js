@@ -211,14 +211,14 @@ const classValidation = {
       .customSanitizer(sanitizeText),
     
     body('stage')
-      .optional()
-      .trim()
-      .isIn(['حضانة', 'ابتدائي', 'إعدادي', 'ثانوي', 'كوتشينج']).withMessage('المرحلة غير صحيحة'),
+      .isIn(['Nursery', 'Primary', 'Preparatory', 'Secondary', 'Coaching']).withMessage('المرحلة غير صحيحة'),
     
     body('grade')
-      .optional()
-      .trim()
-      .customSanitizer(sanitizeText),
+      .isString().bail().customSanitizer(sanitizeText)
+      .isLength({ min: 1, max: 60 }).withMessage('الصف مطلوب'),
+    body('servant').optional().isString().bail().customSanitizer(sanitizeText)
+      .isLength({ max: 100 }).withMessage('اسم الخادم طويل جداً'),
+    body('isActive').optional().isBoolean().withMessage('حالة الفصل غير صحيحة'),
     
     body('description')
       .optional()

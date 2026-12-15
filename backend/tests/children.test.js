@@ -37,7 +37,7 @@ before(async () => {
   app.use(express.json());
   app.use('/api', generalLimiter, speedLimiter, apiLimiter);
   app.use('/api/attendance', require('../routes/attendance'));
-  for (const name of ['attendance', 'children', 'statistics-fresh', 'advanced-statistics', 'classes', 'pastoral-care']) {
+  for (const name of ['attendance', 'children', 'statistics-fresh', 'advanced-statistics', 'classes', 'pastoral-care', 'servants', 'servants-attendance']) {
     app.use('/' + name.replace('-fresh', ''), require('../routes/' + name));
   }
   app.use(errorHandler);
@@ -207,6 +207,74 @@ test('birthdays across year boundary, backfill and invalidation after writes', a
   assert.equal((await request('/children/page?q=' + encodeURIComponent('اسم'))).data.length, 1);
   await request('/children/' + saved._id, admin, undefined, 200, 'DELETE');
   assert.equal((await request(url)).data[1].count, 1);
+});
+
+test('class writes refresh cached class names, rosters and statistics without deleting linked data', async () => {
+  const groups = async () => (await request('/children/directory')).data;
+  const classes = async () => (await request('/classes')).data;
+  const stats = async () => (await request('/statistics/church')).data;
+  const initial = (await classes()).length;
+  assert.equal((await groups()).length, initial);
+  assert.equal((await stats()).totalClasses, initial);
+  const fields = { name: 'فصل إضافي', grade: 'ثالثة', stage: 'Primary', servant: 'مينا' };
+  await request('/classes', teacher, fields, 403);
+  const created = (await request('/classes', admin, fields, 201)).data;
+  assert.equal((await classes()).length, initial + 1);
+  assert.equal((await stats()).totalClasses, initial + 1);
+  assert.equal((await groups()).find(row => row._id === created._id).name, fields.name);
+  const url = '/classes/' + created._id;
+  await request(url, admin, { ...fields, name: 'اسم جديد' }, 200, 'PUT');
+  assert.equal((await classes()).find(row => row._id === created._id).name, 'اسم جديد');
+  assert.equal((await groups()).find(row => row._id === created._id).name, 'اسم جديد');
+  await request('/classes/' + first.id, admin, null, 409, 'DELETE');
+  await request(url, admin, null, 200, 'DELETE');
+  assert.equal((await groups()).length, initial);
+  assert.equal((await stats()).totalClasses, initial);
+});
+
+test('class statistics use the selected roster and isolate weekly and filtered results', async () => {
+  const day = '2026-12-18';
+  await request('/attendance', admin, { childId: other.id, date: day, status: 'present' });
+  assert.equal((await request('/statistics/summary')).data.date, day);
+  assert.equal((await request('/statistics/summary', teacher)).data.date, date);
+  assert.equal((await request('/statistics/summary?classId=' + first.id)).data.date, date);
+  assert.equal((await request('/statistics/summary?weekly=true', teacher)).data.weeklyStats.length, 4);
+  assert.equal((await request('/statistics/summary', teacher)).data.weeklyStats.length, 0);
+  const query = '?startDate=' + day + '&endDate=' + day + '&classId=' + second.id;
+  const trends = (await request('/advanced-statistics/attendance-trends' + query)).data;
+  assert.equal(trends.totalRecords, 1);
+  assert.equal(trends.trends[0].classes[second.id].present, 1);
+  const comparison = (await request('/advanced-statistics/class-comparison' + query)).data;
+  assert.equal(comparison.classComparisons.length, 1);
+  assert.equal(comparison.classComparisons[0].presentCount, 1);
+  await request('/advanced-statistics/attendance-trends' + query, teacher, null, 403);
+  await request('/statistics/consecutive-attendance-by-classes' + query, teacher, null, 403);
+  await request('/attendance/' + other.id + '/' + day, admin, null, 200, 'DELETE');
+});
+
+test('servant assignment and excused attendance are reflected in subsequent reads', async () => {
+  const account = (await request('/servants', admin, { name: 'خادم جديد', assignedClass: first.id }, 201)).data;
+  assert.equal((await request('/children/directory', account)).data[0]._id, first.id);
+  const path = '/servants/' + account._id;
+  await request(path, admin, { assignedClass: second.id }, 200, 'PUT');
+  assert.equal((await request('/children/directory', account)).data[0]._id, second.id);
+  const batch = await request('/servants-attendance/batch', admin, {
+    date, attendanceData: [{ servantId: account._id, status: 'excused' }],
+  });
+  assert.equal(batch.data.summary.successful, 1);
+  assert.equal((await request('/servants/attendance?date=' + date)).data[0].status, 'excused');
+  assert.equal((await request('/servants/statistics/general')).data.totalServants, 1);
+  const lastFriday = (await request('/servants/statistics/follow-up')).lastFridayDate;
+  await request('/servants-attendance/batch', admin, {
+    date: lastFriday, attendanceData: [{ servantId: account._id, status: 'present' }],
+  });
+  assert.equal((await request('/servants/statistics/follow-up')).data.length, 0);
+  assert.equal((await request('/servants/statistics/general')).data.attendanceRate, 100);
+  if (lastFriday !== date) {
+    await request('/servants-attendance/remove', admin, { servantId: account._id, date: lastFriday }, 200, 'DELETE');
+  }
+  await request('/servants-attendance/remove', admin, { servantId: account._id, date }, 200, 'DELETE');
+  await request(path, admin, null, 200, 'DELETE');
 });
 
 test('reads coalesce and stale work cannot overwrite newer results', async () => {

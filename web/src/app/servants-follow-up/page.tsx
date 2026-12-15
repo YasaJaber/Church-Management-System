@@ -6,6 +6,7 @@ export const dynamic = 'force-dynamic'
 
 
 import { useState, useEffect } from 'react'
+import { EnhancedStorage } from '@/utils/storage'
 import { useAuth } from '@/context/AuthContextSimple'
 import { useRouter } from 'next/navigation'
 import { API_BASE_URL } from '@/services/api'
@@ -63,7 +64,7 @@ export default function ServantsFollowUpPage() {
       setLoading(true)
       setError('')
       
-      const token = localStorage.getItem('token') || localStorage.getItem('auth_token')
+      const token = EnhancedStorage.getAuthToken()
       
       // جلب الإحصائيات العامة للخدام
       const statsResponse = await fetch(`${API_BASE_URL}/servants/statistics/general`, {
@@ -133,7 +134,7 @@ export default function ServantsFollowUpPage() {
 
   const handleFollowUpComplete = async (servantId: string, servantName: string) => {
     try {
-      const token = localStorage.getItem('token') || localStorage.getItem('auth_token')
+      const token = EnhancedStorage.getAuthToken()
       
       const response = await fetch(`${API_BASE_URL}/servants/follow-up/complete`, {
         method: 'POST',

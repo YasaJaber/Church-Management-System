@@ -9,11 +9,10 @@ const { classScope, childFilter, directory, isLeader, dayOffset, validDate, cair
 const countStatus = status => ({ $sum: { $cond: [{ $eq: ['$status', status] }, 1, 0] } });
 const rate = (n, total) => total ? n / total * 100 : 0;
 
-async function attendanceByClass(scope, dates) {
+async function attendanceByClass(scope, dates, ids) {
   const match = { type: 'child', date: { $in: dates } };
   // A single class can use the indexed person/date keys without joining all classes.
   if (scope) {
-    const ids = await Child.distinct('_id', childFilter(scope));
     if (!ids.length) return [];
     match.person = { $in: ids };
   }
@@ -33,20 +32,21 @@ async function attendanceByClass(scope, dates) {
   ]);
 }
 
-async function summary(user, { classId, date }, today = cairoDate()) {
+async function summary(user, { classId, date, weekly }, today = cairoDate()) {
   const scope = classScope(user, classId);
   const leader = isLeader(user);
   if (date && !validDate(date)) throw new ValidationError('تاريخ غير صحيح');
   const friday = dayOffset(today, -((new Date(today).getUTCDay() + 2) % 7));
-  const weeks = leader ? [-21, -14, -7, 0].map(n => dayOffset(friday, n)) : [];
+  const weeks = leader || weekly === 'true' ? [-21, -14, -7, 0].map(n => dayOffset(friday, n)) : [];
   const ttl = date && date < dayOffset(today, -7) && friday !== today ? 900 : 60;
-  return cached('stats', ['summary', user.role, scope, today, date], ttl, async () => {
-    const selected = date || (await Attendance.findOne({ type: 'child' })
+  return cached('stats', ['summary', user.role, scope, today, date, weeks.length], ttl, async () => {
+    const ids = scope ? await Child.distinct('_id', childFilter(scope)) : null;
+    const selected = date || (await Attendance.findOne({ type: 'child', ...(ids && { person: { $in: ids } }) })
       .select('date').sort({ date: -1 }).lean())?.date || today;
     // Current membership determines the roster even when the child has changed classes.
     const [classes, rows] = await Promise.all([
       directory(user),
-      attendanceByClass(scope, [...new Set([selected, ...weeks])]),
+      attendanceByClass(scope, [...new Set([selected, ...weeks])], ids),
     ]);
     const roster = classes.filter(c => !scope || String(scope) === String(c._id));
     const totalChildren = roster.reduce((sum, c) => sum + c.count, 0);

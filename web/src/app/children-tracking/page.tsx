@@ -6,6 +6,7 @@ export const dynamic = 'force-dynamic'
 
 
 import { useState, useEffect } from 'react'
+import { useRouter } from 'next/navigation'
 import { useAuth } from '@/context/AuthContextSimple'
 import { childrenAPI, statisticsAPI } from '@/services/api'
 import { 
@@ -109,7 +110,8 @@ interface IndividualStats {
 }
 
 export default function ChildrenTrackingPage() {
-  const { user } = useAuth()
+  const { user, isLoading } = useAuth()
+  const router = useRouter()
   const [loading, setLoading] = useState(true)
   const [classStats, setClassStats] = useState<ClassStats[]>([])
   const [expandedClasses, setExpandedClasses] = useState<Set<string>>(new Set())
@@ -129,18 +131,13 @@ export default function ChildrenTrackingPage() {
     childName: ''
   })
 
-  console.log('🔐 Current user:', user)
-  console.log('🔐 User role:', user?.role)
-
   useEffect(() => {
-    console.log('🔄 ChildrenTracking component mounted, fetching data...')
-    if (user) {
-      fetchClassStatistics()
-    } else {
-      console.log('⚠️ No user found, cannot fetch data')
-      setLoading(false)
-    }
-  }, [user])
+    if (isLoading) return
+    if (!user) return router.replace('/login')
+    if (user.role === 'classTeacher') return router.replace('/individual-tracking')
+    if (user.role !== 'admin' && user.role !== 'serviceLeader') return router.replace('/dashboard')
+    fetchClassStatistics()
+  }, [user, isLoading, router])
 
   const fetchClassStatistics = async () => {
     try {

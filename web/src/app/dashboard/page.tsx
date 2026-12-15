@@ -79,6 +79,10 @@ export default function DashboardPage() {
   }, [isAuthenticated, user])
 
   const fetchDashboardStats = async () => {
+    if ((user?.role === 'servant' || user?.role === 'classTeacher') && !user.assignedClass?._id) {
+      setLoadingStats(false)
+      return
+    }
     try {
       setLoadingStats(true)
       logger.debug('🔍 بدء جلب الإحصائيات...')
@@ -93,7 +97,6 @@ export default function DashboardPage() {
         router.push('/login')
         return
       }
-      logger.debug('✅ توكن المصادقة موجود:', token.substring(0, 20) + '...')
       
       // جلب الإحصائيات من API المخصص للكنيسة
       logger.debug('📊 جلب إحصائيات الكنيسة من:', `${api.defaults.baseURL}/statistics/church`)
@@ -140,7 +143,7 @@ export default function DashboardPage() {
       })
       
       // تحقق من نوع الخطأ
-      if (error?.response?.status === 401 || error?.response?.status === 403) {
+      if (error?.response?.status === 401) {
         logger.debug('🔐 خطأ في المصادقة - مسح البيانات وإعادة توجيه للتسجيل')
         
         // مسح جميع بيانات المصادقة باستخدام EnhancedStorage
@@ -281,6 +284,9 @@ export default function DashboardPage() {
         </div>
 
         {/* Quick Stats */}
+        {(user?.role === 'servant' || user?.role === 'classTeacher') && !user.assignedClass?._id && (
+          <p role="status" className="mb-6 rounded-lg bg-amber-50 p-4 text-amber-900">لم يتم تعيين فصل لحسابك. تواصل مع المسؤول لربط الحساب بفصل.</p>
+        )}
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-8">
           {/* إجمالي الأطفال */}
           <div key="total-children" className="bg-white p-6 rounded-lg shadow">
@@ -708,7 +714,7 @@ export default function DashboardPage() {
             </button>
           )}
 
-          <button
+          {user?.role !== 'servant' && <button
             key="nav-pastoral-care"
             onClick={() => router.push('/pastoral-care')}
             className="bg-white p-6 rounded-lg shadow hover:shadow-md transition-shadow cursor-pointer text-right"
@@ -724,7 +730,7 @@ export default function DashboardPage() {
                 متابعة الأطفال الغائبين والاتصال بهم
               </p>
             </div>
-          </button>
+          </button>}
 
           {/* المتابعة الفردية للأطفال - لأمين الخدمة ومدرس الفصل */}
           {(user?.role === 'serviceLeader' || user?.role === 'classTeacher') && (

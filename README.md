@@ -582,9 +582,9 @@ web/
 1. Navigate to **Attendance** page
 2. Select date
 3. Choose class (if multiple)
-4. Mark each student as Present/Absent
-5. Add notes if needed
-6. Save attendance
+4. In group mode, choose present or absent for each child. Each choice is saved automatically.
+5. Add notes if needed. The browser queues them while you type.
+6. Check the sync status before leaving. Pending edits retry on reconnect or when the same account opens attendance in the same browser. Clearing site data removes unsent edits.
 
 #### 2. Pastoral Care Follow-up
 1. System auto-adds absent children
@@ -702,7 +702,8 @@ Deploy the backend first. On startup it prepares the derived birthday and name s
 
 - `GET /api/children/directory?q=...` returns classes and matching counts, including empty classes.
 - `GET /api/children/page?classId=...&q=...&limit=30&cursor=...` returns up to 100 children and a `nextCursor`. Start without a cursor and reset it when filters change. The older full-list endpoints remain available for compatibility.
-- `GET /api/statistics/summary?date=YYYY-MM-DD&classId=...` uses current active class membership and returns weekly totals for leaders. The dashboard at `/api/statistics/church` keeps the original class recorded on each attendance entry.
+- `GET /api/statistics/summary?date=YYYY-MM-DD&classId=...` uses current active class membership. Without a date, a class report selects the latest session for its roster. Leaders receive weekly totals by default. Other roles can request their own weekly totals with `weekly=true`. The dashboard at `/api/statistics/church` keeps the original class recorded on each attendance entry.
+- The production attendance service worker caches only the public attendance shell and static bundles. The active roster is kept in session storage during group mode. Unconfirmed edits are kept in local storage by user, class, date and child until confirmed or explicitly discarded.
 - The process-local cache holds up to 256 entries. Set `READ_CACHE=off` for multiple backend replicas or when other processes write to the database. Restart after external data changes to clear any cached results.
 
 From `backend`, run `npm test` for integration tests and `npm run bench:children` for query plans and timings at 10,000 and 50,000 synthetic records. Both use temporary local MongoDB instances and download a test binary on first run. The benchmark disables the application cache and measures local reads, excluding network latency to the deployed API.

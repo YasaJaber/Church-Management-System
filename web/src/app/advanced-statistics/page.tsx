@@ -3,9 +3,10 @@
 export const dynamic = 'force-dynamic'
 
 import { useState, useEffect, useCallback } from 'react'
+import { EnhancedStorage } from '@/utils/storage'
 import { useAuth } from '@/context/AuthContextSimple'
 import { useRouter } from 'next/navigation'
-import { FORCE_PRODUCTION_API as API_BASE_URL } from '@/config/api'
+import { API_BASE_URL } from '@/services/api'
 import PageBackButton from '@/components/ui/PageBackButton'
 import {
   AttendanceTrendLineChart,
@@ -39,7 +40,7 @@ interface ClassComparison {
 interface ClassItem {
   _id: string
   name: string
-  category: string
+  grade?: string
 }
 
 export default function AdvancedStatisticsPage() {
@@ -60,7 +61,7 @@ export default function AdvancedStatisticsPage() {
 
   const fetchAvailableClasses = async () => {
     try {
-      const token = localStorage.getItem('token') || localStorage.getItem('auth_token')
+      const token = EnhancedStorage.getAuthToken()
       const response = await fetch(`${API_BASE_URL}/classes`, {
         headers: { 'Authorization': `Bearer ${token}` }
       })
@@ -76,7 +77,7 @@ export default function AdvancedStatisticsPage() {
   const fetchStatistics = useCallback(async () => {
     try {
       setLoading(true)
-      const token = localStorage.getItem('token') || localStorage.getItem('auth_token')
+      const token = EnhancedStorage.getAuthToken()
       
       console.log('🔍 Fetching statistics for tab:', activeTab)
       console.log('📊 Parameters:', { selectedPeriod, selectedClass, startDate, endDate })
@@ -137,13 +138,15 @@ export default function AdvancedStatisticsPage() {
         setSelectedClass(user.assignedClass._id)
       }
       
-      fetchStatistics()
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isAuthenticated, isLoading, router, user])
 
   useEffect(() => {
-    if (isAuthenticated) {
+    if (isAuthenticated && user) {
+      if ((user.role === 'classTeacher' || user.role === 'servant') && selectedClass !== user.assignedClass?._id) {
+        if (!user.assignedClass) setLoading(false)
+        return
+      }
       fetchStatistics()
     }
   }, [selectedPeriod, selectedClass, startDate, endDate, activeTab, isAuthenticated, fetchStatistics])
@@ -228,7 +231,7 @@ export default function AdvancedStatisticsPage() {
                   <option value="">جميع الفصول</option>
                   {availableClasses.map((classItem) => (
                     <option key={classItem._id} value={classItem._id}>
-                      {classItem.name} ({classItem.category})
+                      {classItem.name}{classItem.grade ? ` (${classItem.grade})` : ''}
                     </option>
                   ))}
                 </select>

@@ -9,6 +9,7 @@ const GiftDelivery = require("../models/GiftDelivery");
 const { authMiddleware } = require("../middleware/auth");
 
 const { asyncHandler } = require('../middleware/errorHandler');
+const { classScope } = require('../utils/childQueries');
 const { summary, churchStats } = require('../utils/attendanceSummary');
 
 router.get('/summary', authMiddleware, asyncHandler(async (req, res) => {
@@ -223,26 +224,7 @@ router.get(
       const startTime = Date.now();
       const { classId, minDays = 4 } = req.query; // Changed default from 3 to 4
 
-      // Build class filter based on user role
-      let classFilterId = null;
-      if (classId) {
-        classFilterId = new mongoose.Types.ObjectId(classId);
-      } else if (
-        req.user.role === "classTeacher" ||
-        req.user.role === "servant"
-      ) {
-        // مدرس الفصل يشوف فصله فقط
-        if (!req.user.assignedClass) {
-          return res.status(403).json({
-            success: false,
-            error: "لم يتم تعيين فصل لك. يرجى التواصل مع المسؤول.",
-          });
-        }
-        const assignedClassId = req.user.assignedClass._id || req.user.assignedClass;
-        classFilterId = new mongoose.Types.ObjectId(assignedClassId);
-        console.log("📚 Class teacher accessing their class");
-      }
-      // else: Admin and serviceLeader see all classes (no filter)
+      const classFilterId = classScope(req.user, classId);
 
       // ============================================
       // OPTIMIZED: Single Aggregation Pipeline
@@ -498,6 +480,7 @@ router.get(
         }
       });
     } catch (error) {
+      if (error.isOperational) return res.status(error.statusCode).json({ success: false, error: error.message });
       console.error(
         "❌ Error fetching consecutive attendance by classes:",
         error

@@ -80,7 +80,7 @@ router.get("/", authMiddleware, adminOrServiceLeader, async (req, res) => {
     const servants = await User.find({
       role: "servant",
     })
-      .select("-password -assignedClass -isActive -updatedAt -__v")
+      .select("name username phone role assignedClass createdAt")
       .sort({ name: 1 });
 
     // Format response to match frontend expectations
@@ -88,6 +88,7 @@ router.get("/", authMiddleware, adminOrServiceLeader, async (req, res) => {
       _id: servant._id,
       name: servant.name,
       username: servant.username,
+      assignedClass: servant.assignedClass,
       phone: servant.phone,
       role: servant.role,
       createdAt: servant.createdAt,
@@ -387,79 +388,29 @@ router.get(
         req.user.role
       );
 
-      const totalServants = await User.countDocuments({ role: "servant" });
-
-      // Get today's attendance count
-      const today = new Date().toISOString().split("T")[0];
-      const todayAttendanceRecords = await Attendance.find({
-        date: today,
-        personModel: "User",
-        status: "present",
-      }).populate({
-        path: "person",
-        match: { role: "servant" },
+      const today = new Date().toISOString().slice(0, 10);
+      const fridayDates = getFridayDatesBack(4);
+      const ids = await User.distinct('_id', { role: 'servant' });
+      const totalServants = ids.length;
+      const [totals] = await Attendance.aggregate([
+        { $match: { type: 'servant', person: { $in: ids } } },
+        { $group: {
+          _id: null,
+          present: { $sum: { $cond: [{ $eq: ['$status', 'present'] }, 1, 0] } },
+          recorded: { $sum: { $cond: [{ $in: ['$status', ['present', 'absent']] }, 1, 0] } },
+          today: { $sum: { $cond: [{ $and: [
+            { $eq: ['$date', today] }, { $eq: ['$status', 'present'] },
+          ] }, 1, 0] } },
+        } },
+      ]);
+      const todayPresent = totals?.today || 0;
+      const attendanceRate = totals?.recorded ? (totals.present * 100 / totals.recorded).toFixed(1) : 0;
+      const averageAttendance = Math.round(totalServants * attendanceRate / 100);
+      const attendedOrExcused = await Attendance.distinct('person', {
+        type: 'servant', person: { $in: ids }, date: { $in: fridayDates.slice(0, 3) },
+        status: { $in: ['present', 'excused'] },
       });
-
-      // Filter out null persons (only count actual servants)
-      const todayPresent = todayAttendanceRecords.filter(
-        (record) => record.person !== null
-      ).length;
-
-      // Calculate overall attendance rate
-      const totalAttendanceRecords = await Attendance.countDocuments({
-        personModel: "User",
-      });
-
-      const presentRecords = await Attendance.countDocuments({
-        personModel: "User",
-        status: "present",
-      });
-
-      const attendanceRate =
-        totalAttendanceRecords > 0
-          ? ((presentRecords / totalAttendanceRecords) * 100).toFixed(1)
-          : 0;
-
-      // Calculate average weekly attendance (simplified)
-      const averageAttendance = Math.round(
-        totalServants * (attendanceRate / 100)
-      );
-
-      // Calculate servants needing follow-up (3+ consecutive absences)
-      const servants = await User.find({ role: "servant" }).select("_id");
-      const fridayDates = getFridayDatesBack(4); // Last 4 weeks
-
-      let servantsNeedingFollowUp = 0;
-
-      for (const servant of servants) {
-        const recentAttendance = await Attendance.find(
-          {
-            person: servant._id,
-            personModel: "User",
-            date: { $in: fridayDates },
-          },
-          { date: 1, status: 1 }
-        );
-
-        const attendanceMap = {};
-        recentAttendance.forEach((record) => {
-          attendanceMap[record.date] = record.status;
-        });
-
-        let consecutiveAbsences = 0;
-        for (const fridayDate of fridayDates) {
-          const status = attendanceMap[fridayDate];
-          if (status === "present") {
-            break;
-          } else if (status === "absent" || !status) {
-            consecutiveAbsences++;
-          }
-        }
-
-        if (consecutiveAbsences >= 3) {
-          servantsNeedingFollowUp++;
-        }
-      }
+      const servantsNeedingFollowUp = totalServants - attendedOrExcused.length;
 
       console.log(
         `📊 General statistics: ${totalServants} total, ${todayPresent} present today, ${servantsNeedingFollowUp} need follow-up`
@@ -729,42 +680,26 @@ router.get(
       const mostRecentFriday = getMostRecentFriday();
       console.log("📅 Most recent Friday:", mostRecentFriday);
 
-      const servantsNeedingFollowUp = [];
-
-      for (const servant of servants) {
-        console.log(`👤 Checking servant: ${servant.name}`);
-
-        // Get attendance record for the most recent Friday only
-        const attendanceRecord = await Attendance.findOne({
-          person: servant._id,
-          personModel: "User",
-          date: mostRecentFriday,
-        });
-
-        console.log(
-          `📊 Friday ${mostRecentFriday} attendance:`,
-          attendanceRecord ? attendanceRecord.status : "no record"
-        );
-
-        // If no record or status is absent, add to follow-up list
-        if (!attendanceRecord || attendanceRecord.status === "absent") {
-          // Get last present date for display
-          const lastPresentRecord = await Attendance.findOne({
-            person: servant._id,
-            personModel: "User",
-            status: "present",
-          }).sort({ date: -1 });
-
-          servantsNeedingFollowUp.push({
-            _id: servant._id,
-            name: servant.name,
-            phone: servant.phone,
-            lastAbsenceDate: mostRecentFriday,
-            lastPresentDate: lastPresentRecord ? lastPresentRecord.date : null,
-            status: attendanceRecord ? attendanceRecord.status : "no_record",
-          });
-        }
-      }
+      const ids = servants.map(servant => servant._id);
+      const [fridayRecords, lastVisits] = await Promise.all([
+        Attendance.find({ type: 'servant', person: { $in: ids }, date: mostRecentFriday })
+          .select('person status').lean(),
+        Attendance.aggregate([
+          { $match: { type: 'servant', person: { $in: ids }, status: 'present' } },
+          { $group: { _id: '$person', date: { $max: '$date' } } },
+        ]),
+      ]);
+      const byId = new Map(fridayRecords.map(row => [String(row.person), row.status]));
+      const visited = new Map(lastVisits.map(row => [String(row._id), row.date]));
+      const servantsNeedingFollowUp = servants.flatMap(servant => {
+        const status = byId.get(servant.id);
+        if (status && status !== 'absent') return [];
+        return [{
+          _id: servant._id, name: servant.name, phone: servant.phone,
+          lastAbsenceDate: mostRecentFriday, lastPresentDate: visited.get(servant.id) || null,
+          status: status || 'no_record',
+        }];
+      });
 
       console.log(
         `📊 Found ${servantsNeedingFollowUp.length} servants needing follow-up from last Friday`
@@ -1180,8 +1115,11 @@ router.get(
 // @access  Protected (Admin or Service Leader)
 router.post("/", authMiddleware, adminOrServiceLeader, async (req, res) => {
   try {
-    const { name, phone, role = "servant" } = req.body;
-    const servantRole = req.user.role === "admin" ? role || "servant" : "servant";
+    const { name, phone } = req.body;
+    const assignedClass = req.user.role === 'admin' ? req.body.assignedClass : undefined;
+    if (assignedClass && (!mongoose.isObjectIdOrHexString(assignedClass) || !await Class.exists({ _id: assignedClass }))) {
+      return res.status(400).json({ success: false, error: 'الفصل غير موجود' });
+    }
 
     if (!name || !name.trim()) {
       return res.status(400).json({
@@ -1220,7 +1158,8 @@ router.post("/", authMiddleware, adminOrServiceLeader, async (req, res) => {
       username,
       password: temporaryPassword, // Will be hashed by pre-save middleware
       phone: phone ? phone.trim() : "",
-      role: servantRole,
+      role: 'servant',
+      assignedClass: assignedClass || null,
       isActive: true, // Always active by default
     });
 
@@ -1257,7 +1196,7 @@ router.post("/", authMiddleware, adminOrServiceLeader, async (req, res) => {
 // @access  Protected (Admin only)
 router.put("/:id", authMiddleware, adminOnly, async (req, res) => {
   try {
-    const { name, phone, role } = req.body;
+    const { name, phone, assignedClass } = req.body;
 
     const servant = await User.findById(req.params.id);
     if (!servant || servant.role !== "servant") {
@@ -1285,7 +1224,12 @@ router.put("/:id", authMiddleware, adminOnly, async (req, res) => {
     const updateData = {};
     if (name !== undefined && name.trim()) updateData.name = name.trim();
     if (phone !== undefined) updateData.phone = phone ? phone.trim() : "";
-    if (role !== undefined) updateData.role = role;
+    if (assignedClass !== undefined) {
+      if (assignedClass && (!mongoose.isObjectIdOrHexString(assignedClass) || !await Class.exists({ _id: assignedClass }))) {
+        return res.status(400).json({ success: false, error: 'الفصل غير موجود' });
+      }
+      updateData.assignedClass = assignedClass || null;
+    }
 
     const updatedServant = await User.findByIdAndUpdate(
       req.params.id,

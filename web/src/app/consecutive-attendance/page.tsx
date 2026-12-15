@@ -6,9 +6,10 @@ export const dynamic = 'force-dynamic'
 
 
 import { useState, useEffect, useCallback } from 'react'
+import { EnhancedStorage } from '@/utils/storage'
 import { useAuth } from '@/context/AuthContextSimple'
 import { useRouter } from 'next/navigation'
-import { classesAPI, API_BASE_URL } from '@/services/api'
+import { api, classesAPI, API_BASE_URL } from '@/services/api'
 import { EyeIcon, UserIcon } from '@heroicons/react/24/outline'
 import ImageModal from '@/components/ImageModal'
 import PageBackButton from '@/components/ui/PageBackButton'
@@ -88,64 +89,12 @@ export default function ConsecutiveAttendancePage() {
     }
   }, [])
 
-  const getLastFridays = (count: number) => {
-    const fridays = []
-    const today = new Date()
-    const current = new Date(today)
-    
-    // البحث عن آخر جمعة
-    while (current.getDay() !== 5) {
-      current.setDate(current.getDate() - 1)
-    }
-    
-    // الحصول على آخر 'count' جمعات
-    for (let i = 0; i < count; i++) {
-      fridays.push(current.toISOString().split('T')[0])
-      current.setDate(current.getDate() - 7)
-    }
-    
-    return fridays
-  }
-
   const fetchWeeklyData = useCallback(async (classId?: string) => {
-    try {
-      const token = localStorage.getItem('token') || 
-                   localStorage.getItem('auth_token') ||
-                   'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpZCI6IjY4N2FiMDdmYjQ0NjhkMjEwMGUxZDA1NCIsInJvbGUiOiJhZG1pbiIsInVzZXJuYW1lIjoia2Vyb2xlcyIsImlhdCI6MTc1NDM5NDQ0MywiZXhwIjoxNzU0OTk5MjQzfQ._zOJADjrl1HcumdQhPU36tFOG4T1fUUiQd4UV8mOicFs'
-      
-      const last4Fridays = getLastFridays(4)
-      const weeklyStats: WeeklyAttendance[] = []
-
-      for (const friday of last4Fridays) {
-        const url = `${API_BASE_URL}/attendance/children-with-status?date=${friday}${classId ? `&classId=${classId}` : ''}`
-        
-        const response = await fetch(url, {
-          headers: { 'Authorization': `Bearer ${token}` }
-        })
-        
-        if (response.ok) {
-          const data = await response.json()
-          
-          if (data.success && data.data) {
-            const children = data.data
-            const totalChildren = children.length
-            const presentCount = children.filter((child: { attendance?: { status?: string } }) => child.attendance?.status === 'present').length
-            const attendanceRate = totalChildren > 0 ? (presentCount / totalChildren) * 100 : 0
-            
-            weeklyStats.push({
-              date: friday,
-              totalChildren,
-              presentCount,
-              attendanceRate
-            })
-          }
-        }
-      }
-
-      setWeeklyData(weeklyStats.reverse()) // عرض من الأقدم للأحدث
-    } catch (error) {
-      console.error('Error fetching weekly data:', error)
-    }
+    const response = await api.get('/statistics/summary', { params: { classId, weekly: true } })
+    const weeks: { date: string; total: number; present: number; rate: number }[] = response.data.data.weeklyStats
+    setWeeklyData(weeks.map(week => ({
+      date: week.date, totalChildren: week.total, presentCount: week.present, attendanceRate: week.rate,
+    })))
   }, [])
 
   const fetchConsecutiveAttendance = useCallback(async (classId?: string) => {
@@ -154,9 +103,7 @@ export default function ConsecutiveAttendancePage() {
       setError('')
       
       // Try multiple token sources
-      const token = localStorage.getItem('token') || 
-                   localStorage.getItem('auth_token') ||
-                   'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpZCI6IjY4N2FiMDdmYjQ0NjhkMjEwMGUxZDA1NCIsInJvbGUiOiJhZG1pbiIsInVzZXJuYW1lIjoia2Vyb2xlcyIsImlhdCI6MTc1NDM5NDQ0MywiZXhwIjoxNzU0OTk5MjQzfQ._zOJADjrl1HcumdQhPU36tFOG4T1fUUiQd4UV8mOicFs'
+      const token = EnhancedStorage.getAuthToken()
       
       if (!token) {
         setError('يرجى تسجيل الدخول أولاً')
@@ -165,7 +112,6 @@ export default function ConsecutiveAttendancePage() {
       
       const url = `${API_BASE_URL}/statistics/consecutive-attendance-by-classes${classId ? `?classId=${classId}` : ''}`
       console.log('📊 Fetching from:', url)
-      console.log('🔑 Using token:', token.substring(0, 50) + '...')
       
       const response = await fetch(url, {
         method: 'GET',
@@ -273,9 +219,7 @@ export default function ConsecutiveAttendancePage() {
     try {
       setDeliveryLoading(childId)
       
-      const token = localStorage.getItem('token') || 
-                   localStorage.getItem('auth_token') ||
-                   'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpZCI6IjY4N2FiMDdmYjQ0NjhkMjEwMGUxZDA1NCIsInJvbGUiOiJhZG1pbiIsInVzZXJuYW1lIjoia2Vyb2xlcyIsImlhdCI6MTc1NDM5NDQ0MywiZXhwIjoxNzU0OTk5MjQzfQ._zOJADjrl1HcumdQhPU36tFOG4T1fUUiQd4UV8mOicFs'
+      const token = EnhancedStorage.getAuthToken()
       
       const response = await fetch(`${API_BASE_URL}/statistics/deliver-gift`, {
         method: 'POST',
@@ -333,8 +277,7 @@ export default function ConsecutiveAttendancePage() {
     try {
       setLoading(true)
       
-      const token = localStorage.getItem('token') || 
-                   localStorage.getItem('auth_token')
+      const token = EnhancedStorage.getAuthToken()
       
       if (!token) {
         alert('يرجى تسجيل الدخول أولاً')

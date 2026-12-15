@@ -53,7 +53,7 @@ export default function StatisticsPage() {
     async () => (await api.get('/statistics/summary', {
       params: { date: selectedDate || undefined, classId: selectedClass || undefined }
     })).data.data,
-    { shouldRetryOnError: false, revalidateOnMount: true }
+    { shouldRetryOnError: false, revalidateOnMount: true, dedupingInterval: 0 }
   )
 
   if (error) return <div className="p-6 text-center" role="alert">تعذر تحميل الإحصائيات. <button onClick={() => mutate()}>إعادة المحاولة</button></div>

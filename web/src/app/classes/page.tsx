@@ -14,7 +14,13 @@ import ChildPagination from '@/components/ui/ChildPagination'
 import { classesAPI } from '@/services/api'
 import PageBackButton from '@/components/ui/PageBackButton'
 
+const stages: Record<string, string> = {
+  Nursery: 'حضانة', Primary: 'ابتدائي', Preparatory: 'إعدادي', Secondary: 'ثانوي', Coaching: 'كوتشينج',
+}
+const emptyClass = { name: '', stage: '', grade: '', servant: '', isActive: true }
+
 interface Class {
+  stage: string
   _id: string
   name: string
   grade: string
@@ -27,19 +33,16 @@ export default function ClassesPage() {
   const { user, isAuthenticated, isLoading } = useAuth()
   const router = useRouter()
   
+  const canManage = user?.role === 'admin'
   const [classes, setClasses] = useState<Class[]>([])
 
   const [loading, setLoading] = useState(true)
   const [showAddModal, setShowAddModal] = useState(false)
   const [editingClass, setEditingClass] = useState<Class | null>(null)
   const [selectedClass, setSelectedClass] = useState<Class | null>(null)
-  const { children, groups, loading: loadingChildren, error, pagination } = useChildPages('', selectedClass?._id, !!selectedClass)
-  const [formData, setFormData] = useState({
-    name: '',
-    grade: '',
-    servant: '',
-    isActive: true
-  })
+  const { children, groups, loading: loadingChildren, error, pagination, refresh } = useChildPages('', selectedClass?._id, !!selectedClass)
+  const [formData, setFormData] = useState(emptyClass)
+  const [saving, setSaving] = useState(false)
   const [searchTerm, setSearchTerm] = useState('')
 
   const normalizeClass = (cls: Class & { active?: boolean; isActive?: boolean }) => ({
@@ -89,71 +92,45 @@ export default function ClassesPage() {
     }
   }
 
-  const handleAddClass = async (e: React.FormEvent) => {
-    e.preventDefault()
-    try {
-      const response = await classesAPI.create(formData)
-      if (response.success) {
-        setFormData({
-          name: '',
-          grade: '',
-          servant: '',
-          isActive: true
-        })
-        setShowAddModal(false)
-        fetchClasses()
-      }
-    } catch (error) {
-      console.error('Error adding class:', error)
-    }
+  const closeForm = () => {
+    setShowAddModal(false)
+    setEditingClass(null)
+    setFormData(emptyClass)
   }
 
-  const handleEditClass = async (e: React.FormEvent) => {
-    e.preventDefault()
-    if (!editingClass) return
-
+  const saveClass = async (event: React.FormEvent) => {
+    event.preventDefault()
+    if (saving || !canManage) return
+    setSaving(true)
     try {
-      const response = await classesAPI.update(editingClass._id, formData)
-      if (response.success) {
-        setEditingClass(null)
-        setFormData({
-          name: '',
-          grade: '',
-          servant: '',
-          isActive: true
-        })
-        fetchClasses()
+      const result = editingClass
+        ? await classesAPI.update(editingClass._id, formData)
+        : await classesAPI.create(formData)
+      if (!result.success) {
+        toast.error(result.error || 'تعذر حفظ الفصل')
+        return
       }
-    } catch (error) {
-      console.error('Error updating class:', error)
+      if (editingClass && selectedClass?._id === editingClass._id) setSelectedClass(result.data)
+      closeForm()
+      toast.success('تم حفظ الفصل')
+      await Promise.all([fetchClasses(), refresh()])
+    } finally {
+      setSaving(false)
     }
   }
 
   const handleDeleteClass = async (id: string) => {
-    if (!confirm('هل أنت متأكد من حذف هذا الفصل؟ سيتم إلغاء تعيين جميع الأطفال المسجلين فيه.')) return
-
-    try {
-      const response = await classesAPI.delete(id)
-      if (response.success) {
-        fetchClasses()
-        if (selectedClass && selectedClass._id === id) {
-          setSelectedClass(null)
-
-        }
-      }
-    } catch (error) {
-      console.error('Error deleting class:', error)
-    }
+    if (!canManage || !confirm('هل تريد حذف هذا الفصل؟ يمكن حذف الفصول غير المرتبطة بسجلات فقط.')) return
+    const result = await classesAPI.delete(id)
+    if (!result.success) return toast.error(result.error || 'تعذر حذف الفصل')
+    if (selectedClass?._id === id) setSelectedClass(null)
+    toast.success('تم حذف الفصل')
+    await Promise.all([fetchClasses(), refresh()])
   }
 
-  const openEditModal = (classItem: Class) => {
-    setEditingClass(classItem)
-    setFormData({
-      name: classItem.name,
-      grade: classItem.grade,
-      servant: classItem.servant || '',
-      isActive: classItem.isActive
-    })
+  const openEditModal = (item: Class) => {
+    setEditingClass(item)
+    setFormData({ name: item.name, stage: item.stage, grade: item.grade, servant: item.servant || '', isActive: item.isActive })
   }
 
   const viewClassDetails = (classItem: Class) => {
@@ -194,12 +171,12 @@ export default function ClassesPage() {
             onChange={(e) => setSearchTerm(e.target.value)}
           />
         </div>
-        <button
+        {canManage && <button
           onClick={() => setShowAddModal(true)}
           className="bg-blue-600 text-white px-6 py-3 rounded-lg hover:bg-blue-700 transition-colors"
         >
           إضافة فصل جديد
-        </button>
+        </button>}
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
@@ -241,7 +218,7 @@ export default function ClassesPage() {
                     </td>
                     <td className="px-6 py-4 whitespace-nowrap text-right">
                       <div className="text-sm text-gray-900">
-                        {classItem.grade}
+                        {stages[classItem.stage]} · {classItem.grade}
                       </div>
                     </td>
                     <td className="px-6 py-4 whitespace-nowrap text-right">
@@ -260,6 +237,7 @@ export default function ClassesPage() {
                       >
                         عرض
                       </button>
+                      {canManage && <>
                       <button
                         onClick={() => openEditModal(classItem)}
                         className="text-indigo-600 hover:text-indigo-900 ml-4"
@@ -272,6 +250,7 @@ export default function ClassesPage() {
                       >
                         حذف
                       </button>
+                      </>}
                     </td>
                   </tr>
                 ))}
@@ -300,7 +279,7 @@ export default function ClassesPage() {
                 <h3 className="text-md font-medium text-gray-900 mb-2">معلومات الفصل</h3>
                 <div className="bg-gray-50 p-4 rounded-lg">
                   <p><strong>اسم الفصل:</strong> {selectedClass.name}</p>
-                  <p><strong>المرحلة:</strong> {selectedClass.grade}</p>
+                  <p><strong>المرحلة:</strong> {stages[selectedClass.stage]} · {selectedClass.grade}</p>
                   {selectedClass.servant && <p><strong>الخادم:</strong> {selectedClass.servant}</p>}
                   <p><strong>الحالة:</strong> {selectedClass.isActive ? 'نشط' : 'غير نشط'}</p>
                 </div>
@@ -334,13 +313,13 @@ export default function ClassesPage() {
         </div>
       </div>
 
-      {/* Add Class Modal */}
-      {showAddModal && (
+      {/* Class form */}
+      {(showAddModal || editingClass) && (
         <div className="fixed inset-0 bg-gray-600 bg-opacity-50 overflow-y-auto h-full w-full z-50">
           <div className="relative top-20 mx-auto p-5 border w-96 shadow-lg rounded-md bg-white">
             <div className="mt-3 text-center">
-              <h3 className="text-lg font-medium text-gray-900 mb-4">إضافة فصل جديد</h3>
-              <form onSubmit={handleAddClass} className="space-y-4">
+              <h3 className="text-lg font-medium text-gray-900 mb-4">{editingClass ? 'تعديل بيانات الفصل' : 'إضافة فصل جديد'}</h3>
+              <form onSubmit={saveClass} className="space-y-4">
                 <div>
                   <input
                     type="text"
@@ -354,21 +333,18 @@ export default function ClassesPage() {
                 <div>
                   <select
                     className="w-full p-3 border border-gray-300 rounded-lg text-right"
-                    value={formData.grade}
-                    onChange={(e) => setFormData({...formData, grade: e.target.value})}
+                    value={formData.stage} aria-label="المرحلة"
+                    onChange={e => setFormData({ ...formData, stage: e.target.value })}
                     required
                   >
                     <option value="">اختر المرحلة</option>
-                    <option value="الحضانة">الحضانة</option>
-                    <option value="الأولى الابتدائي">الأولى الابتدائي</option>
-                    <option value="الثانية الابتدائي">الثانية الابتدائي</option>
-                    <option value="الثالثة الابتدائي">الثالثة الابتدائي</option>
-                    <option value="الرابعة الابتدائي">الرابعة الابتدائي</option>
-                    <option value="الخامسة الابتدائي">الخامسة الابتدائي</option>
-                    <option value="السادسة الابتدائي">السادسة الابتدائي</option>
-                    <option value="الإعدادي">الإعدادي</option>
-                    <option value="الثانوي">الثانوي</option>
+                    {Object.entries(stages).map(([id, name]) => <option key={id} value={id}>{name}</option>)}
                   </select>
+                </div>
+                <div>
+                  <input value={formData.grade} required maxLength={60} placeholder="الصف"
+                    className="w-full p-3 border border-gray-300 rounded-lg text-right"
+                    onChange={e => setFormData({ ...formData, grade: e.target.value })} />
                 </div>
                 <div>
                   <input
@@ -392,14 +368,14 @@ export default function ClassesPage() {
                 </div>
                 <div className="flex gap-4">
                   <button
-                    type="submit"
+                    type="submit" disabled={saving}
                     className="flex-1 bg-blue-600 text-white py-2 px-4 rounded-lg hover:bg-blue-700 transition-colors"
                   >
-                    إضافة
+                    {editingClass ? 'حفظ التغييرات' : 'إضافة'}
                   </button>
                   <button
                     type="button"
-                    onClick={() => setShowAddModal(false)}
+                    onClick={closeForm} disabled={saving}
                     className="flex-1 bg-gray-300 text-gray-700 py-2 px-4 rounded-lg hover:bg-gray-400 transition-colors"
                   >
                     إلغاء
@@ -411,82 +387,6 @@ export default function ClassesPage() {
         </div>
       )}
 
-      {/* Edit Class Modal */}
-      {editingClass && (
-        <div className="fixed inset-0 bg-gray-600 bg-opacity-50 overflow-y-auto h-full w-full z-50">
-          <div className="relative top-20 mx-auto p-5 border w-96 shadow-lg rounded-md bg-white">
-            <div className="mt-3 text-center">
-              <h3 className="text-lg font-medium text-gray-900 mb-4">تعديل بيانات الفصل</h3>
-              <form onSubmit={handleEditClass} className="space-y-4">
-                <div>
-                  <input
-                    type="text"
-                    placeholder="اسم الفصل"
-                    className="w-full p-3 border border-gray-300 rounded-lg text-right"
-                    value={formData.name}
-                    onChange={(e) => setFormData({...formData, name: e.target.value})}
-                    required
-                  />
-                </div>
-                <div>
-                  <select
-                    className="w-full p-3 border border-gray-300 rounded-lg text-right"
-                    value={formData.grade}
-                    onChange={(e) => setFormData({...formData, grade: e.target.value})}
-                    required
-                  >
-                    <option value="">اختر المرحلة</option>
-                    <option value="الحضانة">الحضانة</option>
-                    <option value="الأولى الابتدائي">الأولى الابتدائي</option>
-                    <option value="الثانية الابتدائي">الثانية الابتدائي</option>
-                    <option value="الثالثة الابتدائي">الثالثة الابتدائي</option>
-                    <option value="الرابعة الابتدائي">الرابعة الابتدائي</option>
-                    <option value="الخامسة الابتدائي">الخامسة الابتدائي</option>
-                    <option value="السادسة الابتدائي">السادسة الابتدائي</option>
-                    <option value="الإعدادي">الإعدادي</option>
-                    <option value="الثانوي">الثانوي</option>
-                  </select>
-                </div>
-                <div>
-                  <input
-                    type="text"
-                    placeholder="اسم الخادم (اختياري)"
-                    className="w-full p-3 border border-gray-300 rounded-lg text-right"
-                    value={formData.servant}
-                    onChange={(e) => setFormData({...formData, servant: e.target.value})}
-                  />
-                </div>
-                <div className="flex items-center justify-center">
-                  <label className="flex items-center">
-                    <input
-                      type="checkbox"
-                      checked={formData.isActive}
-                      onChange={(e) => setFormData({...formData, isActive: e.target.checked})}
-                      className="rounded border-gray-300 text-blue-600 shadow-sm focus:border-blue-300 focus:ring focus:ring-blue-200 focus:ring-opacity-50"
-                    />
-                    <span className="mr-2 text-sm text-gray-900">فصل نشط</span>
-                  </label>
-                </div>
-                <div className="flex gap-4">
-                  <button
-                    type="submit"
-                    className="flex-1 bg-blue-600 text-white py-2 px-4 rounded-lg hover:bg-blue-700 transition-colors"
-                  >
-                    حفظ التغييرات
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setEditingClass(null)}
-                    className="flex-1 bg-gray-300 text-gray-700 py-2 px-4 rounded-lg hover:bg-gray-400 transition-colors"
-                  >
-                    إلغاء
-                  </button>
-                </div>
-              </form>
-            </div>
-          </div>
-        </div>
-      )}
     </div>
   )
 }

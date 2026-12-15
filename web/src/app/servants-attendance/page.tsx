@@ -29,6 +29,7 @@ interface Servant {
   phone?: string
   role?: string
   isPresent?: boolean
+  isExcused?: boolean
   attendanceId?: string
   notes?: string
   hasAttendanceRecord?: boolean
@@ -93,12 +94,13 @@ export default function ServantsAttendancePage() {
           phone: record.person.phone,
           role: record.person.role,
           isPresent: record.status === 'present',
+          isExcused: record.status === 'excused',
           attendanceId: record._id,
           notes: record.notes || '',
           hasAttendanceRecord: true,
           // Reset batch state when loading new data
           batchStatus: null,
-          batchNotes: "",
+          batchNotes: record.notes || '',
         }))
         
         // الحصول على قائمة كل الخدام والتحقق من من لم يُسجل حضوره
@@ -167,21 +169,18 @@ export default function ServantsAttendancePage() {
     const updatedServants = [...servants]
     updatedServants[servantIndex] = { 
       ...servant, 
-      isPresent: status === 'present', 
+      isPresent: status === 'present',
+      isExcused: false,
       hasAttendanceRecord: true,
       notes: notes || ''
     }
     setServants(updatedServants)
 
     try {
-      const response = await servantsAPI.markAttendance({
-        servantId,
-        date: selectedDate,
-        status,
-        notes
-      })
-
-      if (!response.success) {
+      const response = await servantsAttendanceAPI.batchSave([
+        { servantId, status, notes: notes ?? servant.notes }
+      ], selectedDate)
+      if (!response.success || response.data?.summary?.failed) {
         throw new Error(response.error || 'فشل في تسجيل الحضور')
       }
 
@@ -242,9 +241,11 @@ export default function ServantsAttendancePage() {
 
     setSaving(true)
     try {
-      const response = await servantsAPI.markAllPresent(selectedDate)
+      const response = await servantsAttendanceAPI.batchSave(servants.map(servant => ({
+        servantId: servant._id, status: 'present', notes: servant.notes,
+      })), selectedDate)
       
-      if (response.success) {
+      if (response.success && !response.data?.summary?.failed) {
         toast.success('تم تسجيل حضور جميع الخدام')
         loadAttendanceData()
       } else {
@@ -321,7 +322,7 @@ export default function ServantsAttendancePage() {
       const attendanceData = changedServants.map((servant) => ({
         servantId: servant._id,
         status: servant.batchStatus!,
-        notes: servant.batchNotes || "",
+        notes: servant.batchNotes ?? servant.notes ?? "",
       }));
 
       const response = await servantsAttendanceAPI.batchSave(
@@ -330,7 +331,7 @@ export default function ServantsAttendancePage() {
       );
 
       if (response.success) {
-        const { successful, errors, summary } = response.data;
+        const { successful, summary } = response.data;
 
         if (summary.successful > 0) {
           toast.success(`تم تسجيل حضور ${summary.successful} خادم بنجاح`);
@@ -338,7 +339,16 @@ export default function ServantsAttendancePage() {
 
         if (summary.failed > 0) {
           toast.error(`فشل في تسجيل ${summary.failed} سجل`);
-          console.error("Failed records:", errors);
+          const saved = new Set(successful.map((row: { servantId: string }) => row.servantId))
+          setServants(prev => prev.map(servant => saved.has(servant._id) ? {
+            ...servant,
+            isPresent: servant.batchStatus === 'present',
+            isExcused: servant.batchStatus === 'excused',
+            hasAttendanceRecord: true,
+            notes: servant.batchNotes ?? servant.notes,
+            batchStatus: null,
+          } : servant))
+          return
         }
 
         // Reset batch mode and reload data
@@ -371,7 +381,7 @@ export default function ServantsAttendancePage() {
       prev.map((servant) => ({
         ...servant,
         batchStatus: null,
-        batchNotes: "",
+        batchNotes: servant.notes || "",
       }))
     );
   };
@@ -461,7 +471,7 @@ export default function ServantsAttendancePage() {
         : servant.hasAttendanceRecord
         ? servant.isPresent
           ? "present"
-          : "absent"
+          : servant.isExcused ? "excused" : "absent"
         : null;
 
     return (
@@ -513,7 +523,7 @@ export default function ServantsAttendancePage() {
 
         <div>
           <textarea
-            value={servant.batchNotes || servant.notes || ""}
+            value={servant.batchNotes ?? servant.notes ?? ""}
             onChange={(e) => updateServantBatchNotes(servant._id, e.target.value)}
             placeholder="ملاحظات..."
             className="w-full p-2 border border-gray-200 rounded-md text-sm resize-none"
@@ -526,7 +536,8 @@ export default function ServantsAttendancePage() {
 
   // حساب الإحصائيات
   const presentCount = servants.filter(servant => servant.hasAttendanceRecord && servant.isPresent).length
-  const absentCount = servants.filter(servant => servant.hasAttendanceRecord && !servant.isPresent).length  
+  const absentCount = servants.filter(servant => servant.hasAttendanceRecord && !servant.isPresent && !servant.isExcused).length
+  const excusedCount = servants.filter(servant => servant.hasAttendanceRecord && servant.isExcused).length
   const notRecordedCount = servants.filter(servant => !servant.hasAttendanceRecord).length
   const totalCount = servants.length
   const attendanceRate = totalCount > 0 ? Math.round((presentCount / totalCount) * 100) : 0
@@ -620,7 +631,11 @@ export default function ServantsAttendancePage() {
 
           {/* Statistics */}
           {servants.length > 0 && (
-            <div className="grid grid-cols-1 md:grid-cols-4 gap-4 pt-4 border-t">
+            <div className="grid grid-cols-2 md:grid-cols-5 gap-4 pt-4 border-t">
+              <div className="text-center">
+                <div className="text-2xl font-bold text-amber-700">{excusedCount}</div>
+                <div className="text-sm text-gray-600">معتذر</div>
+              </div>
               <div className="text-center">
                 <div className="text-2xl font-bold text-green-600">{presentCount}</div>
                 <div className="text-sm text-gray-600">حاضر</div>
@@ -678,7 +693,7 @@ export default function ServantsAttendancePage() {
                   key={servant._id}
                   className={`flex items-center justify-between p-4 hover:bg-gray-50 transition-colors ${
                     servant.hasAttendanceRecord
-                      ? servant.isPresent 
+                      ? servant.isExcused ? 'bg-amber-50 border-r-4 border-amber-500' : servant.isPresent
                         ? 'bg-green-50 border-r-4 border-green-500' 
                         : 'bg-red-50 border-r-4 border-red-500'
                       : 'bg-gray-50 border-r-4 border-gray-300'
@@ -688,7 +703,7 @@ export default function ServantsAttendancePage() {
                     <div className="flex-shrink-0">
                       <div className={`w-10 h-10 rounded-full flex items-center justify-center ${
                         servant.hasAttendanceRecord
-                          ? servant.isPresent 
+                          ? servant.isExcused ? 'bg-amber-100 text-amber-700' : servant.isPresent
                             ? 'bg-green-100 text-green-600' 
                             : 'bg-red-100 text-red-600'
                           : 'bg-gray-100 text-gray-400'
@@ -719,9 +734,9 @@ export default function ServantsAttendancePage() {
                       <span className={`px-2 py-1 text-xs rounded-full ${
                         servant.isPresent 
                           ? 'bg-green-100 text-green-800' 
-                          : 'bg-red-100 text-red-800'
+                          : servant.isExcused ? 'bg-amber-100 text-amber-800' : 'bg-red-100 text-red-800'
                       }`}>
-                        {servant.isPresent ? 'حاضر' : 'غائب'}
+                        {servant.isPresent ? 'حاضر' : servant.isExcused ? 'معتذر' : 'غائب'}
                         {servant.notes && (
                           <span className="mr-1 text-gray-500" title={servant.notes}>📝</span>
                         )}

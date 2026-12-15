@@ -24,7 +24,11 @@ const attendanceSchema = new mongoose.Schema(
     },
     status: {
       type: String,
-      enum: ["present", "absent"],
+      enum: ["present", "absent", "excused"],
+      validate: {
+        validator(value) { return value !== 'excused' || this.type === 'servant'; },
+        message: 'حالة الاعتذار متاحة للخدام فقط',
+      },
       required: true,
     },
     notes: {

@@ -14,6 +14,7 @@ interface ServantsAttendanceModalProps {
     role?: string
     hasAttendanceRecord?: boolean
     isPresent?: boolean
+    isExcused?: boolean
     notes?: string
   }
   onSave: (servantId: string, status: 'present' | 'absent', notes?: string) => Promise<void>
@@ -35,7 +36,7 @@ export default function ServantsAttendanceModal({
   if (!isOpen) return null
 
   // تعيين القيم الحالية عند فتح المودال
-  const currentStatus = servant.hasAttendanceRecord ? (servant.isPresent ? 'present' : 'absent') : null
+  const currentStatus = servant.hasAttendanceRecord ? (servant.isPresent ? 'present' : servant.isExcused ? 'excused' : 'absent') : null
   const currentNotes = servant.notes || ''
 
   // إذا لم يتم تعيين حالة مسبقاً، استخدم الحالة الحالية
@@ -99,7 +100,7 @@ export default function ServantsAttendanceModal({
             {servant.hasAttendanceRecord && (
               <p className="text-sm text-gray-600">
                 الحالة الحالية: <span className={`font-medium ${servant.isPresent ? 'text-green-600' : 'text-red-600'}`}>
-                  {servant.isPresent ? 'حاضر' : 'غائب'}
+                  {servant.isPresent ? 'حاضر' : servant.isExcused ? 'معتذر' : 'غائب'}
                 </span>
               </p>
             )}

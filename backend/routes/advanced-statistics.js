@@ -1,5 +1,6 @@
 const express = require("express");
 const router = express.Router();
+const { classScope } = require('../utils/childQueries');
 const Attendance = require("../models/Attendance");
 const Child = require("../models/Child");
 const Class = require("../models/Class");
@@ -12,21 +13,8 @@ const { authMiddleware } = require("../middleware/auth");
 router.get("/attendance-trends", authMiddleware, async (req, res) => {
   try {
     const { classId, period = "month", startDate, endDate } = req.query;
-    const userId = req.user.id;
-    const userRole = req.user.role;
-
-    let filter = { type: "child" }; // فقط حضور الأطفال
-    let classFilter = {};
-
-    // إذا كان المستخدم مدرس فصل أو خادم، يجب أن يرى فصله فقط
-    if (
-      (userRole === "classTeacher" || userRole === "servant") &&
-      req.user.assignedClass
-    ) {
-      classFilter._id = req.user.assignedClass;
-    } else if (classId) {
-      classFilter._id = classId;
-    }
+    const scope = classScope(req.user, classId);
+    const filter = { type: 'child', ...(scope && { class: scope }) };
 
     // تحديد الفترة الزمنية
     const endDateObj = endDate ? new Date(endDate) : new Date();
@@ -63,56 +51,33 @@ router.get("/attendance-trends", authMiddleware, async (req, res) => {
       $lte: endDateStr,
     };
 
-    // الحصول على الفصول
-    const classes = await Class.find(classFilter);
-    const classIds = classes.map((c) => c._id);
-
-    if (classIds.length > 0) {
-      filter.class = { $in: classIds };
-    }
-
-    // الحصول على بيانات الحضور
-    const attendanceRecords = await Attendance.find(filter)
-      .populate("person", "name")
-      .populate("class", "name category")
-      .sort({ date: 1 });
-
-    // تجميع البيانات حسب التاريخ
+    // Aggregate by class and date in MongoDB instead of loading every child and attendance.
+    const [classes, rows] = await Promise.all([
+      Class.find(scope ? { _id: scope } : {}).select('name stage').lean(),
+      Attendance.aggregate([
+        { $match: filter },
+        { $group: {
+          _id: { date: '$date', class: '$class' },
+          present: { $sum: { $cond: [{ $eq: ['$status', 'present'] }, 1, 0] } },
+          absent: { $sum: { $cond: [{ $eq: ['$status', 'absent'] }, 1, 0] } },
+        } },
+      ]),
+    ]);
+    const byId = new Map(classes.map(group => [String(group._id), group]));
     const dateGroups = {};
-    attendanceRecords.forEach((record) => {
-      const dateKey = record.date;
-      if (!dateGroups[dateKey]) {
-        dateGroups[dateKey] = {
-          date: dateKey,
-          present: 0,
-          absent: 0,
-          total: 0,
-          classes: {},
-        };
-      }
-
-      const classId = record.class._id.toString();
-      if (!dateGroups[dateKey].classes[classId]) {
-        dateGroups[dateKey].classes[classId] = {
-          className: record.class.name,
-          category: record.class.category,
-          present: 0,
-          absent: 0,
-          total: 0,
-        };
-      }
-
-      if (record.status === "present") {
-        dateGroups[dateKey].present++;
-        dateGroups[dateKey].classes[classId].present++;
-      } else {
-        dateGroups[dateKey].absent++;
-        dateGroups[dateKey].classes[classId].absent++;
-      }
-
-      dateGroups[dateKey].total++;
-      dateGroups[dateKey].classes[classId].total++;
-    });
+    let totalRecords = 0;
+    for (const { _id, present, absent } of rows) {
+      const group = byId.get(String(_id.class));
+      if (!group) continue;
+      const day = dateGroups[_id.date] ??= { date: _id.date, present: 0, absent: 0, total: 0, classes: {} };
+      day.classes[_id.class] = {
+        className: group.name, category: group.stage, present, absent, total: present + absent,
+      };
+      day.present += present;
+      day.absent += absent;
+      day.total += present + absent;
+      totalRecords += present + absent;
+    }
 
     // تحويل إلى مصفوفة وترتيب حسب التاريخ
     const trendsData = Object.values(dateGroups).sort(
@@ -126,10 +91,11 @@ router.get("/attendance-trends", authMiddleware, async (req, res) => {
         period: period,
         startDate: startDateStr,
         endDate: endDateStr,
-        totalRecords: attendanceRecords.length,
+        totalRecords,
       },
     });
   } catch (error) {
+    if (error.isOperational) return res.status(error.statusCode).json({ success: false, error: error.message });
     console.error("Error fetching attendance trends:", error);
     res.status(500).json({
       success: false,
@@ -176,6 +142,9 @@ router.get("/class-comparison", authMiddleware, async (req, res) => {
         case "quarter":
           startDateObj.setMonth(startDateObj.getMonth() - 3);
           break;
+        case "year":
+          startDateObj.setFullYear(startDateObj.getFullYear() - 1);
+          break;
         default:
           startDateObj.setMonth(startDateObj.getMonth() - 1);
       }
@@ -186,12 +155,13 @@ router.get("/class-comparison", authMiddleware, async (req, res) => {
 
     console.log(`📅 Date range: ${startDateStr} to ${endDateStr}`);
 
-    // الحصول على جميع الفصول
+    const scope = classScope(req.user, req.query.classId);
+    const classMatch = scope ? { class: scope } : {};
     const [classes, counts, attendance] = await Promise.all([
-      Class.find({}).select('name category').lean(),
-      Child.aggregate([{ $match: { isActive: true } }, { $group: { _id: '$class', count: { $sum: 1 } } }]),
+      Class.find(scope ? { _id: scope } : {}).select('name stage').lean(),
+      Child.aggregate([{ $match: { isActive: true, ...classMatch } }, { $group: { _id: '$class', count: { $sum: 1 } } }]),
       Attendance.aggregate([
-        { $match: { type: 'child', date: { $gte: startDateStr, $lte: endDateStr } } },
+        { $match: { ...classMatch, type: 'child', date: { $gte: startDateStr, $lte: endDateStr } } },
         { $group: {
           _id: '$class', dates: { $addToSet: '$date' },
           presentCount: { $sum: { $cond: [{ $eq: ['$status', 'present'] }, 1, 0] } },
@@ -219,7 +189,7 @@ router.get("/class-comparison", authMiddleware, async (req, res) => {
       classComparisons.push({
         classId: classObj._id,
         className: classObj.name,
-        category: classObj.category || "غير محدد",
+        category: classObj.stage || "غير محدد",
         totalChildren,
         totalSessions,
         presentCount,
@@ -259,6 +229,7 @@ router.get("/class-comparison", authMiddleware, async (req, res) => {
     );
     res.json(response);
   } catch (error) {
+    if (error.isOperational) return res.status(error.statusCode).json({ success: false, error: error.message });
     console.error("❌ Error fetching class comparison:", error);
     res.status(500).json({
       success: false,

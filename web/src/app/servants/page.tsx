@@ -9,14 +9,14 @@ import { useState, useEffect } from 'react'
 import { useAuth } from '@/context/AuthContextSimple'
 import { useRouter } from 'next/navigation'
 import { toast } from 'react-hot-toast'
-import { servantsAPI } from '@/services/api'
+import { classesAPI, servantsAPI } from '@/services/api'
 import PageBackButton from '@/components/ui/PageBackButton'
 
 interface Servant {
   _id: string
   name: string
   phone?: string
-  classesAssigned?: string[]
+  assignedClass?: string
   role?: string
   createdAt: string
 }
@@ -25,6 +25,7 @@ export default function ServantsPage() {
   const { user, isAuthenticated, isLoading } = useAuth()
   const router = useRouter()
   
+  const [classes, setClasses] = useState<{ _id: string; name: string }[]>([])
   const [servants, setServants] = useState<Servant[]>([])
   const [loading, setLoading] = useState(true)
   const [showAddModal, setShowAddModal] = useState(false)
@@ -32,7 +33,7 @@ export default function ServantsPage() {
   const [formData, setFormData] = useState({
     name: '',
     phone: '',
-    role: ''
+    assignedClass: ''
   })
   const [searchTerm, setSearchTerm] = useState('')
 
@@ -51,6 +52,11 @@ export default function ServantsPage() {
     
     if (isAuthenticated) {
       fetchServants()
+      if (user?.role === 'admin') {
+        classesAPI.getAll().then(result => {
+          if (result.success) setClasses(result.data)
+        })
+      }
     }
   }, [isAuthenticated, isLoading, router, user])
 
@@ -89,7 +95,7 @@ export default function ServantsPage() {
         setFormData({
           name: '',
           phone: '',
-          role: ''
+          assignedClass: ''
         })
         setShowAddModal(false)
         fetchServants()
@@ -121,7 +127,7 @@ export default function ServantsPage() {
         setFormData({
           name: '',
           phone: '',
-          role: ''
+          assignedClass: ''
         })
         fetchServants()
       } else {
@@ -157,7 +163,7 @@ export default function ServantsPage() {
     setFormData({
       name: servant.name,
       phone: servant.phone || '',
-      role: servant.role || ''
+      assignedClass: servant.assignedClass || ''
     })
   }
 
@@ -195,7 +201,7 @@ export default function ServantsPage() {
           />
         </div>
         <button
-          onClick={() => setShowAddModal(true)}
+          onClick={() => { setFormData({ name: '', phone: '', assignedClass: '' }); setShowAddModal(true) }}
           className="bg-blue-600 text-white px-6 py-3 rounded-lg hover:bg-blue-700 transition-colors"
         >
           إضافة خادم جديد
@@ -215,7 +221,7 @@ export default function ServantsPage() {
                   الهاتف
                 </th>
                 <th className="px-6 py-3 text-right text-xs font-medium text-gray-500 uppercase tracking-wider">
-                  الدور
+                  {user?.role === 'admin' ? 'الفصل المخصص' : 'الدور'}
                 </th>
                 <th className="px-6 py-3 text-right text-xs font-medium text-gray-500 uppercase tracking-wider">
                   الإجراءات
@@ -237,11 +243,11 @@ export default function ServantsPage() {
                   </td>
                   <td className="px-6 py-4 whitespace-nowrap text-right">
                     <div className="text-sm text-gray-900">
-                      {servant.role || '-'}
+                      {user?.role === 'admin' ? classes.find(group => group._id === servant.assignedClass)?.name || 'بدون فصل' : 'خادم'}
                     </div>
                   </td>
                   <td className="px-6 py-4 whitespace-nowrap text-right">
-                    <div className="flex space-x-2 space-x-reverse">
+                    {user?.role === 'admin' && <div className="flex space-x-2 space-x-reverse">
                       <button
                         onClick={() => openEditModal(servant)}
                         className="bg-blue-600 text-white px-3 py-1 rounded text-sm hover:bg-blue-700 transition-colors"
@@ -254,7 +260,7 @@ export default function ServantsPage() {
                       >
                         حذف
                       </button>
-                    </div>
+                    </div>}
                   </td>
                 </tr>
               ))}
@@ -295,15 +301,13 @@ export default function ServantsPage() {
                     onChange={(e) => setFormData({...formData, phone: e.target.value})}
                   />
                 </div>
-                <div>
-                  <input
-                    type="text"
-                    placeholder="الدور/المنصب"
-                    className="w-full p-3 border border-gray-300 rounded-lg text-right"
-                    value={formData.role}
-                    onChange={(e) => setFormData({...formData, role: e.target.value})}
-                  />
-                </div>
+                {user?.role === 'admin' && (
+                  <select className="w-full p-3 rounded-lg border border-gray-300" aria-label="الفصل المخصص"
+                    value={formData.assignedClass} onChange={e => setFormData({ ...formData, assignedClass: e.target.value })}>
+                    <option value="">بدون فصل مخصص</option>
+                    {classes.map(group => <option key={group._id} value={group._id}>{group.name}</option>)}
+                  </select>
+                )}
                 <div className="flex gap-4">
                   <button
                     type="submit"
@@ -351,15 +355,13 @@ export default function ServantsPage() {
                     onChange={(e) => setFormData({...formData, phone: e.target.value})}
                   />
                 </div>
-                <div>
-                  <input
-                    type="text"
-                    placeholder="الدور/المنصب"
-                    className="w-full p-3 border border-gray-300 rounded-lg text-right"
-                    value={formData.role}
-                    onChange={(e) => setFormData({...formData, role: e.target.value})}
-                  />
-                </div>
+                {user?.role === 'admin' && (
+                  <select className="w-full p-3 rounded-lg border border-gray-300" aria-label="الفصل المخصص"
+                    value={formData.assignedClass} onChange={e => setFormData({ ...formData, assignedClass: e.target.value })}>
+                    <option value="">بدون فصل مخصص</option>
+                    {classes.map(group => <option key={group._id} value={group._id}>{group.name}</option>)}
+                  </select>
+                )}
                 <div className="flex gap-4">
                   <button
                     type="submit"

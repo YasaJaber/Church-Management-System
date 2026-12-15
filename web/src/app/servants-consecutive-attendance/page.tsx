@@ -3,6 +3,7 @@
 export const dynamic = 'force-dynamic'
 
 import { useState, useEffect } from 'react'
+import { EnhancedStorage } from '@/utils/storage'
 import { useAuth } from '@/context/AuthContextSimple'
 import { useRouter } from 'next/navigation'
 import { API_BASE_URL } from '@/services/api'
@@ -71,7 +72,7 @@ export default function ServantsConsecutiveAttendancePage() {
       setLoading(true)
       setError('')
       
-      const token = localStorage.getItem('token') || localStorage.getItem('auth_token')
+      const token = EnhancedStorage.getAuthToken()
       
       if (!token) {
         setError('يرجى تسجيل الدخول أولاً')
@@ -80,7 +81,6 @@ export default function ServantsConsecutiveAttendancePage() {
       
       const url = `${API_BASE_URL}/servants-attendance/consecutive-attendance?minDays=4`
       console.log('📊 Fetching from:', url)
-      console.log('🔑 Using token:', token.substring(0, 50) + '...')
       
       const response = await fetch(url, {
         method: 'GET',
@@ -118,7 +118,7 @@ export default function ServantsConsecutiveAttendancePage() {
 
   const fetchWeeklyData = async () => {
     try {
-      const token = localStorage.getItem('token') || localStorage.getItem('auth_token')
+      const token = EnhancedStorage.getAuthToken()
       
       const url = `${API_BASE_URL}/servants-attendance/weekly-stats`
       
@@ -146,7 +146,7 @@ export default function ServantsConsecutiveAttendancePage() {
     try {
       setDeliveryLoading(servantId)
       
-      const token = localStorage.getItem('token') || localStorage.getItem('auth_token')
+      const token = EnhancedStorage.getAuthToken()
       
       const response = await fetch(`${API_BASE_URL}/servants-attendance/deliver-gift`, {
         method: 'POST',
@@ -185,7 +185,7 @@ export default function ServantsConsecutiveAttendancePage() {
     try {
       setLoading(true)
       
-      const token = localStorage.getItem('token') || localStorage.getItem('auth_token')
+      const token = EnhancedStorage.getAuthToken()
       
       if (!token) {
         alert('يرجى تسجيل الدخول أولاً')

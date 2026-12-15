@@ -16,6 +16,8 @@ const classSchema = new mongoose.Schema(
       required: true,
       trim: true,
     },
+    // Optional display name from the class form, separate from linked user accounts.
+    servant: { type: String, trim: true, maxlength: 100 },
     servants: [
       {
         type: mongoose.Schema.Types.ObjectId,

@@ -6,10 +6,11 @@ export const dynamic = 'force-dynamic'
 
 
 import { useState, useEffect } from 'react'
+import { EnhancedStorage } from '@/utils/storage'
 import { useAuth } from '@/context/AuthContextSimple'
 import { useRouter } from 'next/navigation'
 import Link from 'next/link'
-import { API_BASE_URL } from '@/services/api'
+import { API_BASE_URL, api } from '@/services/api'
 import PageBackButton from '@/components/ui/PageBackButton'
 
 interface DashboardStats {
@@ -85,24 +86,17 @@ export default function ServiceLeaderDashboard() {
       setLoading(true)
       setError('')
       
-      const token = localStorage.getItem('token') || localStorage.getItem('auth_token')
-      
-      const [childrenResponse, servantsResponse, followUpResponse, consecutiveResponse, servantsConsecutiveResponse] =
+      const [childrenData, servantsData, followUpData, consecutiveData, servantsConsecutiveData] =
         await Promise.all([
           '/statistics/church',
           '/servants/statistics/general',
           '/servants/statistics/follow-up',
-          '/statistics/consecutive-attendance',
+          '/statistics/consecutive-attendance-by-classes?minDays=4',
           '/servants-attendance/consecutive-attendance?minDays=4',
-        ].map(path => fetch(API_BASE_URL + path, { headers: { Authorization: 'Bearer ' + token } })))
-
-      const [childrenData, servantsData, followUpData, consecutiveData, servantsConsecutiveData] = await Promise.all([
-        childrenResponse.ok ? childrenResponse.json() : { success: false },
-        servantsResponse.ok ? servantsResponse.json() : { success: false },
-        followUpResponse.ok ? followUpResponse.json() : { success: false },
-        consecutiveResponse.ok ? consecutiveResponse.json() : { success: false },
-        servantsConsecutiveResponse.ok ? servantsConsecutiveResponse.json() : { success: false }
-      ])
+        ].map(async path => (await api.get(path)).data))
+      const consecutiveChildren = consecutiveData.data.flatMap(
+        (group: { children: { consecutiveWeeks: number }[] }) => group.children
+      )
 
       // تجميع البيانات
       const newStats: DashboardStats = {
@@ -123,9 +117,9 @@ export default function ServiceLeaderDashboard() {
           needsImprovement: 0
         },
         consecutive: {
-          children: consecutiveData.success ? (consecutiveData.data || []).length : 0,
-          averageWeeks: consecutiveData.success && consecutiveData.data?.length > 0 
-            ? consecutiveData.data.reduce((sum: number, child: any) => sum + child.consecutiveWeeks, 0) / consecutiveData.data.length 
+          children: consecutiveChildren.length,
+          averageWeeks: consecutiveChildren.length > 0
+            ? consecutiveChildren.reduce((sum: number, child: { consecutiveWeeks: number }) => sum + child.consecutiveWeeks, 0) / consecutiveChildren.length
             : 0
         },
         consecutiveServants: servantsConsecutiveData.success ? (servantsConsecutiveData.data || []).length : 0
@@ -165,7 +159,7 @@ export default function ServiceLeaderDashboard() {
       setResetLoading(true)
       setError('')
 
-      const token = localStorage.getItem('token') || localStorage.getItem('auth_token')
+      const token = EnhancedStorage.getAuthToken()
 
       if (!token) {
         setError('يرجى تسجيل الدخول أولاً')
