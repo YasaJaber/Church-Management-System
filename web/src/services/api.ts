@@ -313,6 +313,20 @@ export const childrenAPI = {
     }
   },
 
+  // Mark a birthday gift as given: one child, or every child on the list when childId is omitted
+  deliverBirthdayGift: async (childId?: string) => {
+    try {
+      const response = await api.post('/children/birthdays/deliver', childId ? { childId } : {})
+      return response.data
+    } catch (error: any) {
+      logger.error('Error delivering birthday gift:', error)
+      return {
+        success: false,
+        error: error.response?.data?.error || 'حدث خطأ في تسجيل تسليم الهدية'
+      }
+    }
+  },
+
   // Get upcoming birthdays for the week
   getBirthdays: async () => {
     try {

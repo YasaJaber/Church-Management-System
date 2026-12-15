@@ -14,7 +14,7 @@ const { uploadToCloudinary, deleteFromCloudinary } = require('../config/cloudina
 const logger = require('../utils/logger');
 
 const router = express.Router();
-const { childPage, directory, birthdays, classScope, childFilter } = require('../utils/childQueries');
+const { childPage, directory, birthdays, deliverBirthdayGifts, classScope, childFilter } = require('../utils/childQueries');
 
 router.get('/page', authMiddleware, asyncHandler(async (req, res) => {
   res.json(await childPage(req.user, req.query));
@@ -97,6 +97,13 @@ router.get("/class/:classId", authMiddleware, async (req, res) => {
 // @access  Protected
 router.get("/birthdays", authMiddleware, asyncHandler(async (req, res) => {
   res.json(await birthdays(req.user));
+}));
+
+// @route   POST /api/children/birthdays/deliver
+// @desc    Mark a birthday gift as given: one child ({ childId }) or every listed child ({})
+// @access  Protected (children the user can see)
+router.post("/birthdays/deliver", authMiddleware, asyncHandler(async (req, res) => {
+  res.json(await deliverBirthdayGifts(req.user, req.body?.childId));
 }));
 
 // @route   GET /api/children/:id

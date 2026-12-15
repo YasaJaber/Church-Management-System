@@ -1,8 +1,9 @@
 const mongoose = require('mongoose');
 const Child = require('../models/Child');
 const Class = require('../models/Class');
-const { AuthorizationError, ValidationError } = require('./errors');
-const { cached } = require('./readCache');
+const BirthdayGift = require('../models/BirthdayGift');
+const { AuthorizationError, ValidationError, NotFoundError } = require('./errors');
+const { cached, invalidate } = require('./readCache');
 
 const isLeader = user => ['admin', 'serviceLeader'].includes(user.role);
 
@@ -89,36 +90,74 @@ function validDate(date) {
     Number.isFinite(Date.parse(date)) && dayOffset(date, 0) === date;
 }
 
-async function birthdays(user, today = cairoDate()) {
+// Birthday gifts are tracked from this Saturday on; earlier birthdays are not listed as pending.
+const BIRTHDAY_GIFTS_SINCE = '2026-12-12';
+const isLeapYear = year => new Date(Date.UTC(year, 1, 29)).getUTCMonth() === 1;
+
+// Children whose birthday fell between the tracking start (at most a year back) and the
+// coming Friday and who have not been given their gift yet.
+async function birthdays(user, today = cairoDate(), since = BIRTHDAY_GIFTS_SINCE) {
   const scope = classScope(user);
   const to = dayOffset(today, (5 - new Date(today).getUTCDay() + 7) % 7);
-  const from = dayOffset(to, -6);
-  return cached('children', ['birthdays', user.role, scope, from], 3600, async () => {
-    const days = Array.from({ length: 7 }, (_, i) => dayOffset(from, i));
-    // Each month-day maps to the date it is celebrated on this week.
-    const dates = new Map(days.map(day => [day.slice(5), day]));
-    // Preserve the March 1 celebration for Feb 29 in non-leap years.
-    if (dates.has('03-01') && !dates.has('02-29')) dates.set('02-29', dates.get('03-01'));
+  const weekFrom = dayOffset(to, -6);
+  const yearBack = dayOffset(to, -364);
+  const from = [since > yearBack ? since : yearBack, weekFrom].sort()[0];
+  return cached('children', ['birthdays', user.role, scope, from, to], 3600, async () => {
+    // Each month-day maps to the latest date it was or will be celebrated on in the range.
+    const dates = new Map();
+    for (let day = from; day <= to; day = dayOffset(day, 1)) {
+      dates.set(day.slice(5), day);
+      // Feb 29 birthdays are celebrated on March 1 in non-leap years.
+      if (day.endsWith('-03-01') && !isLeapYear(Number(day.slice(0, 4)))) dates.set('02-29', day);
+    }
     const children = await Child.find({
       ...childFilter(scope), birthMonthDay: { $in: [...dates.keys()] }
     }).select('name class image phone birthDate').populate('class', 'name').sort({ name: 1 }).lean();
+    const given = new Set((await BirthdayGift.find({
+      child: { $in: children.map(child => child._id) }, birthdayDate: { $in: [...dates.values()] },
+    }).select('child birthdayDate').lean()).map(gift => gift.child + ':' + gift.birthdayDate));
+    const pending = children
+      .map(child => ({ child, birthdayDate: dates.get(child.birthDate.slice(5)) }))
+      .filter(({ child, birthdayDate }) => !given.has(child._id + ':' + birthdayDate))
+      .sort((a, b) => a.birthdayDate.localeCompare(b.birthdayDate));
     const groups = new Map();
-    for (const child of children) {
+    for (const { child, birthdayDate } of pending) {
       const id = String(child.class?._id || 'unknown');
       const name = child.class?.name || 'غير محدد';
       if (!groups.has(id)) groups.set(id, { class: { _id: id, name }, children: [] });
       const { _id, birthDate, image, phone } = child;
       groups.get(id).children.push({
-        _id, birthDate, name: child.name, phone, image, className: name,
-        thumbnail: Child.thumbnail(image),
-        birthdayDate: dates.get(birthDate.slice(5)),
-        age: Number(dates.get(birthDate.slice(5)).slice(0, 4)) - Number(birthDate.slice(0, 4)),
+        _id, birthDate, birthdayDate, name: child.name, phone, image, className: name,
+        classId: child.class?._id, thumbnail: Child.thumbnail(image),
+        age: Number(birthdayDate.slice(0, 4)) - Number(birthDate.slice(0, 4)),
       });
     }
-    return { success: true, data: [...groups.values()], totalBirthdays: children.length,
-      weekRange: { from, to }, nextFriday: to };
+    return { success: true, data: [...groups.values()], totalBirthdays: pending.length,
+      weekRange: { from: weekFrom, to }, nextFriday: to, trackingFrom: from };
   });
 }
 
+// Marks the gift as given for one listed child, or for every child the user can see.
+async function deliverBirthdayGifts(user, childId, today = cairoDate()) {
+  if (childId != null && !mongoose.isObjectIdOrHexString(childId)) {
+    throw new ValidationError('معرّف الطفل غير صحيح');
+  }
+  const list = (await birthdays(user, today)).data.flatMap(group => group.children);
+  const targets = childId ? list.filter(child => String(child._id) === String(childId)) : list;
+  if (childId && !targets.length) throw new NotFoundError('لا توجد هدية عيد ميلاد مستحقة لهذا الطفل');
+  if (!targets.length) return { success: true, delivered: 0 };
+  const deliveredBy = user._id || user.id;
+  const result = await BirthdayGift.bulkWrite(targets.map(child => ({
+    updateOne: {
+      filter: { child: child._id, birthdayDate: child.birthdayDate },
+      update: { $setOnInsert: { class: child.classId, deliveredBy, deliveredAt: new Date() } },
+      upsert: true,
+    },
+  })), { ordered: false });
+  // bulkWrite skips the model's write hooks, so drop the cached lists here.
+  invalidate('children');
+  return { success: true, delivered: result.upsertedCount };
+}
+
 module.exports = { childPage, directory, pageQuery, classScope, isLeader, childFilter,
-  validDate, cairoDate, dayOffset, birthdays };
+  validDate, cairoDate, dayOffset, birthdays, deliverBirthdayGifts };

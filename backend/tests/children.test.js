@@ -9,7 +9,7 @@ const Class = require('../models/Class');
 const Attendance = require('../models/Attendance');
 const User = require('../models/User');
 const PastoralCare = require('../models/PastoralCare');
-const { birthdays } = require('../utils/childQueries');
+const { birthdays, deliverBirthdayGifts } = require('../utils/childQueries');
 const { cached, invalidate } = require('../utils/readCache');
 const { errorHandler } = require('../middleware/errorHandler');
 const { generalLimiter, speedLimiter, apiLimiter } = require('../middleware/rateLimiter');
@@ -211,6 +211,30 @@ test('birthdays across year boundary, backfill and invalidation after writes', a
   assert.equal((await request('/children/page?q=' + encodeURIComponent('اسم'))).data.length, 1);
   await request('/children/' + saved._id, admin, undefined, 200, 'DELETE');
   assert.equal((await request(url)).data[1].count, 1);
+});
+
+test('birthday gifts stay listed until delivered, one child or the whole list at a time', async () => {
+  const names = week => week.data.flatMap(group => group.children.map(c => c.birthdayDate + ' ' + c.name));
+  // child (Dec 31) and other (Jan 1) are both due the week ending Fri Jan 1.
+  assert.deepEqual(names(await birthdays(admin, '2026-12-31')), ['2026-12-31 نور (جورج)', '2027-01-01 مينا']);
+  // Undelivered, they are still listed the following week with their celebration dates.
+  assert.equal((await birthdays(admin, '2027-01-05')).totalBirthdays, 2);
+  // A teacher cannot deliver for a child of another class.
+  const day = '2026-12-31';
+  await assert.rejects(deliverBirthdayGifts(teacher, other.id, day), { statusCode: 404 });
+  assert.equal((await deliverBirthdayGifts(teacher, child.id, day)).delivered, 1);
+  // The cached list is refreshed and the same gift is not counted twice.
+  assert.deepEqual(names(await birthdays(admin, '2026-12-31')), ['2027-01-01 مينا']);
+  await assert.rejects(deliverBirthdayGifts(admin, child.id, day), { statusCode: 404 });
+  assert.equal((await deliverBirthdayGifts(admin, null, day)).delivered, 1);
+  assert.equal((await birthdays(admin, '2027-01-05')).totalBirthdays, 0);
+  // Over HTTP (today's real week): nothing is due, and a bad id is rejected.
+  assert.equal((await request('/children/birthdays/deliver', admin, {})).delivered, 0);
+  await request('/children/birthdays/deliver', teacher, { childId: 'nope' }, 400);
+  // Next year's birthdays are due again.
+  assert.deepEqual(names(await birthdays(admin, '2028-01-05')), ['2027-12-31 نور (جورج)', '2028-01-01 مينا']);
+  // Birthdays before tracking started are never listed.
+  assert.equal((await birthdays(admin, '2026-12-01')).totalBirthdays, 0);
 });
 
 test('class writes refresh cached class names, rosters and statistics without deleting linked data', async () => {

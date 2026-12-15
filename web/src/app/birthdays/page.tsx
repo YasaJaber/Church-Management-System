@@ -22,7 +22,7 @@ interface BirthdayChild {
   _id: string
   name: string
   birthDate: string
-  // The date this week the birthday is celebrated on (YYYY-MM-DD)
+  // The date the birthday is celebrated on (YYYY-MM-DD)
   birthdayDate?: string
   age: number
   phone?: string
@@ -47,6 +47,8 @@ interface BirthdayData {
     to: string
   }
   nextFriday: string
+  // Birthdays since this date stay listed until their gift is delivered
+  trackingFrom?: string
 }
 
 export default function BirthdaysPage() {
@@ -54,6 +56,8 @@ export default function BirthdaysPage() {
   const router = useRouter()
 
   const [birthdayData, setBirthdayData] = useState<BirthdayData | null>(null)
+  // The child whose gift is being saved, or 'all' while delivering to everyone
+  const [delivering, setDelivering] = useState<string | null>(null)
   const [loading, setLoading] = useState(true)
 
   useEffect(() => {
@@ -105,6 +109,36 @@ export default function BirthdaysPage() {
       return dateStr
     }
   }
+
+  const deliverGift = async (child?: BirthdayChild) => {
+    const count = birthdayData?.totalBirthdays || 0
+    const question = child
+      ? `تأكيد تسليم هدية عيد الميلاد لـ ${child.name}؟`
+      : `تأكيد تسليم هدايا أعياد الميلاد لجميع الأطفال (${count})؟`
+    if (!window.confirm(question)) return
+    setDelivering(child?._id ?? 'all')
+    try {
+      const response = await childrenAPI.deliverBirthdayGift(child?._id)
+      if (!response.success) {
+        toast.error(response.error || 'حدث خطأ في تسجيل تسليم الهدية')
+        return
+      }
+      toast.success(child ? `تم تسليم هدية ${child.name} 🎁` : `تم تسليم الهدايا لـ ${response.delivered} طفل 🎁`)
+      // Remove the delivered children right away instead of waiting for a reload.
+      setBirthdayData(data => {
+        if (!data) return data
+        const groups = data.data
+          .map(group => ({ ...group, children: group.children.filter(c => child && c._id !== child._id) }))
+          .filter(group => group.children.length)
+        return { ...data, data: groups, totalBirthdays: groups.reduce((n, g) => n + g.children.length, 0) }
+      })
+    } finally {
+      setDelivering(null)
+    }
+  }
+
+  // Has the celebration date already passed? (dates are YYYY-MM-DD)
+  const today = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Africa/Cairo' }).format(new Date())
 
   // Format the week range
   const formatWeekRange = (from: string, to: string) => {
@@ -182,9 +216,21 @@ export default function BirthdaysPage() {
               )}
             </div>
           </div>
-          <p className="text-pink-100 text-sm mt-3 text-center sm:text-right">
-            ✨ هؤلاء الأطفال عيد ميلادهم خلال هذا الأسبوع - سيتم الاحتفال بهم يوم الجمعة
-          </p>
+          <div className="flex flex-col sm:flex-row items-center justify-between gap-3 mt-3">
+            <p className="text-pink-100 text-sm text-center sm:text-right">
+              ✨ أطفال عيد ميلادهم هذا الأسبوع، ومعهم من لم يستلم هديته بعد - يفضل الطفل ظاهراً حتى تسليم الهدية
+            </p>
+            {totalBirthdays > 0 && (
+              <button
+                onClick={() => deliverGift()}
+                disabled={delivering !== null}
+                className="flex-shrink-0 inline-flex items-center gap-2 bg-white text-pink-600 font-semibold px-4 py-2 rounded-lg shadow hover:bg-pink-50 disabled:opacity-60"
+              >
+                <GiftIcon className="w-5 h-5" />
+                {delivering === 'all' ? 'جاري التسليم...' : 'تم التسليم لجميع الأطفال'}
+              </button>
+            )}
+          </div>
         </div>
 
         {/* Birthday Cards */}
@@ -194,11 +240,11 @@ export default function BirthdaysPage() {
               <CakeIcon className="w-12 h-12 text-gray-400" />
             </div>
             <h3 className="text-xl font-semibold text-gray-700 mb-2">
-              لا توجد أعياد ميلاد هذا الأسبوع
+              لا توجد هدايا أعياد ميلاد مستحقة
             </h3>
             <p className="text-gray-500">
-              لم يتم العثور على أطفال عيد ميلادهم في الفترة من{' '}
-              {weekRange ? formatWeekRange(weekRange.from, weekRange.to) : ''}
+              لا يوجد أطفال عيد ميلادهم هذا الأسبوع ({weekRange ? formatWeekRange(weekRange.from, weekRange.to) : ''})
+              {' '}ولم يستلموا هديتهم بعد
             </p>
             <p className="text-gray-400 text-sm mt-2">
               تأكد من إضافة تاريخ الميلاد لكل طفل في قسم إدارة الأطفال
@@ -227,7 +273,7 @@ export default function BirthdaysPage() {
                     {group.children.map((child) => (
                       <div
                         key={child._id}
-                        className="relative border-2 border-pink-100 rounded-xl p-5 hover:shadow-lg transition-all duration-300 hover:border-pink-300 bg-gradient-to-br from-white to-pink-50"
+                        className="relative border-2 border-pink-100 rounded-xl p-5 hover:shadow-lg transition-all duration-300 hover:border-pink-300 bg-gradient-to-br from-white to-pink-50 dark:from-gray-800 dark:to-gray-800 dark:border-pink-900"
                       >
                         {/* Birthday Confetti decoration */}
                         <div className="absolute top-2 left-2 text-2xl animate-bounce">🎈</div>
@@ -260,12 +306,22 @@ export default function BirthdaysPage() {
                         </div>
 
                         {/* Birthday Date */}
-                        <div className="bg-pink-50 border border-pink-100 rounded-lg p-3 mb-3">
+                        <div className="bg-pink-50 border border-pink-100 dark:bg-gray-700 dark:border-gray-600 rounded-lg p-3 mb-3">
                           <div className="flex items-center gap-2">
                             <CalendarIcon className="w-4 h-4 text-pink-500 flex-shrink-0" />
                             <span className="text-sm text-gray-700 font-medium">
-                              {formatDate(child.birthdayDate ?? child.birthDate)}
+                              عيد ميلاده: {formatDate(child.birthdayDate ?? child.birthDate)}
                             </span>
+                            {child.birthdayDate && child.birthdayDate < today && (
+                              <span className="mr-auto text-xs font-semibold text-amber-700 bg-amber-100 px-2 py-0.5 rounded-full">
+                                فات
+                              </span>
+                            )}
+                            {child.birthdayDate === today && (
+                              <span className="mr-auto text-xs font-semibold text-green-700 bg-green-100 px-2 py-0.5 rounded-full">
+                                النهارده
+                              </span>
+                            )}
                           </div>
                         </div>
 
@@ -282,6 +338,16 @@ export default function BirthdaysPage() {
                             </a>
                           </div>
                         )}
+
+                        {/* Gift delivery */}
+                        <button
+                          onClick={() => deliverGift(child)}
+                          disabled={delivering !== null}
+                          className="mt-4 w-full inline-flex items-center justify-center gap-2 bg-pink-600 text-white text-sm font-semibold py-2 rounded-lg hover:bg-pink-700 disabled:opacity-60"
+                        >
+                          <GiftIcon className="w-4 h-4" />
+                          {delivering === child._id ? 'جاري الحفظ...' : 'تم تسليم الهدية'}
+                        </button>
                       </div>
                     ))}
                   </div>
@@ -298,7 +364,7 @@ export default function BirthdaysPage() {
             <div>
               <h4 className="font-semibold text-amber-800 mb-1">ملاحظة</h4>
               <p className="text-sm text-amber-700">
-                يتم عرض الأطفال الذين عيد ميلادهم خلال الأسبوع الحالي (من السبت للجمعة) لنحتفل بهم يوم الجمعة في الكنيسة.
+                يتم عرض الأطفال الذين عيد ميلادهم خلال الأسبوع الحالي (من السبت للجمعة) لنحتفل بهم يوم الجمعة في الكنيسة، ويفضل الطفل ظاهراً في الأسابيع التالية حتى تضغط «تم تسليم الهدية».
                 تأكد من إضافة تاريخ الميلاد لكل طفل في صفحة{' '}
                 <button
                   onClick={() => router.push('/children')}
