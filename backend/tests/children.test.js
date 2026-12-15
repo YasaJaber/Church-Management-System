@@ -37,6 +37,7 @@ before(async () => {
   app.use(express.json());
   app.use('/api', generalLimiter, speedLimiter, apiLimiter);
   app.use('/api/attendance', require('../routes/attendance'));
+  app.use('/api/classes', require('../routes/classes'));
   for (const name of ['attendance', 'children', 'statistics-fresh', 'advanced-statistics', 'classes', 'pastoral-care', 'servants', 'servants-attendance']) {
     app.use('/' + name.replace('-fresh', ''), require('../routes/' + name));
   }
@@ -286,4 +287,11 @@ test('reads coalesce and stale work cannot overwrite newer results', async () =>
   finish(1);
   assert.deepEqual(await Promise.all([slow, same]), [1, 1]);
   assert.equal(await cached('stats', ['race'], 60, () => 3), 2);
+});
+
+test('signed-in users get their own request budget on a shared network', async () => {
+  // Servants share the church's Wi-Fi: one busy user must not lock everyone else out.
+  // The old per-IP budget of 100 requests failed on the 101st.
+  for (let i = 0; i < 120; i++) await request('/api/classes', teacher);
+  await request('/api/classes', admin);
 });

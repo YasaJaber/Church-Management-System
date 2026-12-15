@@ -57,6 +57,12 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
         }
       })
 
+      // Only a rejected token or a deleted user ends the session. Rate limits (429)
+      // and server errors (e.g. 503 while the server wakes up) fall back to the cached user.
+      if (!response.ok && ![401, 403, 404].includes(response.status)) {
+        throw new Error(`Auth check failed with status ${response.status}`)
+      }
+
       const data = await response.json()
 
       if (response.ok && data.success && data.data && data.data.user) {
