@@ -15,9 +15,9 @@ async function saveBatch(user, { date, attendanceData, classId }, markAll = fals
   if (!markAll) {
     if (!Array.isArray(attendanceData) || !attendanceData.length) throw new ValidationError('بيانات الحضور مطلوبة');
     attendanceData.forEach((item, index) => {
-      const { childId, status, notes = '' } = item || {};
+      const { childId, status, notes } = item || {};
       if (!mongoose.isObjectIdOrHexString(childId) || !['present', 'absent'].includes(status) ||
-          typeof notes !== 'string' || input.has(childId.toLowerCase())) {
+          (notes !== undefined && typeof notes !== 'string') || input.has(childId.toLowerCase())) {
         errors.push({ index, error: 'بيانات غير صحيحة أو طفل مكرر' });
         return;
       }
@@ -29,7 +29,7 @@ async function saveBatch(user, { date, attendanceData, classId }, markAll = fals
   const children = await Child.find(filter).select('class name').lean();
   if (markAll && !children.length) throw new NotFoundError('لا يوجد أطفال في الفصل');
   const byId = new Map(children.map(child => [String(child._id), child]));
-  if (markAll) children.forEach((child, index) => input.set(String(child._id), { index, status: 'present', notes: '' }));
+  if (markAll) children.forEach((child, index) => input.set(String(child._id), { index, status: 'present' }));
   const items = [];
   for (const [childId, record] of input) {
     const child = byId.get(childId);
@@ -41,7 +41,8 @@ async function saveBatch(user, { date, attendanceData, classId }, markAll = fals
     updateOne: {
       filter: { person: child._id, date, type: 'child' },
       update: {
-        $set: { status, notes, recordedBy: user._id },
+        // A status-only change must preserve an existing note. An explicit empty string clears it.
+        $set: { status, recordedBy: user._id, ...(notes !== undefined && { notes }) },
         $setOnInsert: { class: child.class, personModel: 'Child' },
       },
       upsert: true,
@@ -68,7 +69,7 @@ async function saveBatch(user, { date, attendanceData, classId }, markAll = fals
   }
 
   const written = await Attendance.find({ type: 'child', date, person: { $in: children.map(c => c._id) } })
-    .select('person status').lean();
+    .select('person status notes').lean();
   const records = new Map(written.map(r => [String(r.person), r]));
   const successful = [];
   const present = [];
@@ -80,7 +81,7 @@ async function saveBatch(user, { date, attendanceData, classId }, markAll = fals
       return;
     }
     if (status === 'present') present.push(child._id);
-    successful.push({ childId, childName: child.name, status, attendanceId: record._id,
+    successful.push({ childId, childName: child.name, status, notes: record.notes || '', attendanceId: record._id,
       action: result.upsertedIds[i] ? 'created' : 'updated' });
   });
 

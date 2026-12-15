@@ -12,6 +12,7 @@ const PastoralCare = require('../models/PastoralCare');
 const { birthdays } = require('../utils/childQueries');
 const { cached, invalidate } = require('../utils/readCache');
 const { errorHandler } = require('../middleware/errorHandler');
+const { generalLimiter, speedLimiter, apiLimiter } = require('../middleware/rateLimiter');
 
 let db, server, base, first, second, admin, teacher, child, other;
 const date = '2026-12-11';
@@ -34,6 +35,8 @@ before(async () => {
   await Promise.all([Child.init(), Attendance.init(), Class.init(), User.init()]);
   const app = express();
   app.use(express.json());
+  app.use('/api', generalLimiter, speedLimiter, apiLimiter);
+  app.use('/api/attendance', require('../routes/attendance'));
   for (const name of ['attendance', 'children', 'statistics-fresh', 'advanced-statistics', 'classes', 'pastoral-care']) {
     app.use('/' + name.replace('-fresh', ''), require('../routes/' + name));
   }
@@ -115,6 +118,59 @@ test('historical class, missing children, batch upserts, pastoral care, and cach
   assert.equal((await request('/statistics/church')).data.totalChildren, 37);
   assert.equal((await request('/statistics/children-by-class')).data[0].activeChildren, 36);
   assert.equal((await request('/advanced-statistics/class-comparison')).data.classComparisons.length, 2);
+});
+
+test('batch replies can update the roster directly and preserve notes across status changes', async () => {
+  const day = '2026-11-13';
+  const roster = await Child.find({ class: first._id, isActive: true }).select('_id').lean();
+  const save = async attendanceData => (await request('/attendance/batch', admin, {
+    date: day, classId: first.id, attendanceData,
+  })).data;
+  const batch = await save(roster.map(({ _id }) => ({
+    childId: String(_id), status: 'absent', notes: '  ملاحظة  ',
+  })));
+  assert.deepEqual(batch.summary, { total: 36, successful: 36, failed: 0 });
+  const records = await Attendance.find({ date: day }).lean();
+  const ids = new Map(records.map(row => [String(row.person), String(row._id)]));
+  assert.equal(ids.size, roster.length);
+  for (const record of batch.successful) {
+    assert.equal(record.attendanceId, ids.get(record.childId));
+    assert.equal(record.notes, 'ملاحظة');
+    assert.equal(record.status, 'absent');
+  }
+
+  const partial = await save([child, other].map(c => ({ childId: c.id, status: 'present' })));
+  assert.deepEqual(partial.summary, { total: 2, successful: 1, failed: 1 });
+  assert.equal(partial.errors[0].childId, other.id);
+  assert.equal(partial.successful[0].notes, 'ملاحظة');
+  assert.equal(partial.successful[0].attendanceId, ids.get(child.id));
+  const all = await request('/attendance/mark-all-present', teacher, { date: day, classId: first.id });
+  assert.equal(all.successful.length, 36);
+  assert.ok(all.successful.every(row => row.status === 'present' && row.notes === 'ملاحظة'));
+  const cleared = await save([{ childId: child.id, status: 'present', notes: '' }]);
+  assert.equal(cleared.successful[0].notes, '');
+  assert.equal((await Attendance.findById(ids.get(child.id))).notes, '');
+  assert.equal(await Attendance.countDocuments({ date: day }), 36);
+});
+
+test('autosave handles a full class on one connection and rejects another account’s queue', async () => {
+  const path = '/api/attendance/batch';
+  const payload = {
+    userId: teacher.id, classId: first.id, date: '2026-11-20',
+    attendanceData: [{ childId: child.id, status: 'present' }],
+  };
+  await request(path, admin, payload, 403);
+  assert.equal(await Attendance.countDocuments({ date: payload.date }), 0);
+  for (let i = 0; i < 105; i++) {
+    payload.attendanceData[0].status = i % 2 ? 'present' : 'absent';
+    const result = await request(path, teacher, payload);
+    assert.equal(result.data.successful[0].status, payload.attendanceData[0].status);
+  }
+  const records = await Attendance.find({ date: payload.date });
+  assert.equal(records.length, 1);
+  assert.equal(records[0].status, 'absent');
+  assert.equal(String(records[0].recordedBy), teacher.id);
+  await request('/api/attendance/children-with-status?date=' + payload.date, teacher);
 });
 
 test('individual attendance updates and deletion keep summaries current', async () => {

@@ -173,6 +173,11 @@ export class EnhancedStorage {
   }
 
   static clearAuth(): void {
+    // Remove the tab's roster on sign-out. Unsent changes stay scoped to their owner.
+    try {
+      const id = this.getUserData()?._id
+      if (id) sessionStorage.removeItem('attendance:session:' + id)
+    } catch { /* Storage may be disabled. */ }
     const authKeys = ['auth_token', 'userToken', 'user_data']
     authKeys.forEach(key => this.removeItem(key))
     logger.debug('🧹 Cleared all authentication data')

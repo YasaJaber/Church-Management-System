@@ -362,6 +362,7 @@ export const attendanceAPI = {
       logger.error('Error fetching children with status:', error)
       return {
         success: false,
+        status: error.response?.status as number | undefined,
         error: error.response?.data?.error || 'حدث خطأ في جلب بيانات الحضور'
       }
     }
@@ -512,21 +513,24 @@ export const attendanceAPI = {
     childId: string
     status: 'present' | 'absent'
     notes?: string
-  }>, date: string) => {
+  }>, date: string, classId: string, userId: string) => {
     try {
       logger.debug('Saving batch attendance:', attendanceData.length, 'records for date:', date)
 
       const response = await api.post('/attendance/batch', {
         attendanceData,
+        userId,
+        classId,
         date
       })
 
-      logger.debug('Batch attendance saved successfully:', response.data)
+      logger.debug('Batch attendance saved successfully:', response.data.data?.summary)
       return { success: true, data: response.data.data || response.data }
     } catch (error: any) {
       logger.error('Error saving batch attendance:', error)
       return {
         success: false,
+        status: error.response?.status as number | undefined,
         error: error.response?.data?.error || 'حدث خطأ في تسجيل الحضور الجماعي'
       }
     }

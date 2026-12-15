@@ -1,8 +1,20 @@
 const rateLimit = require('express-rate-limit');
 const slowDown = require('express-slow-down');
 
+// Autosave sends a request for each selection, often from a shared church Wi-Fi network.
+const isAttendanceBatch = req => req.method === 'POST' &&
+  req.originalUrl.split('?')[0] === '/api/attendance/batch';
+const attendanceLimiter = rateLimit({
+  windowMs: 60 * 1000,
+  max: 240,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { success: false, error: 'طلبات حضور كثيرة. ستتم إعادة المحاولة تلقائياً.' },
+});
+
 // General rate limiter - 100 requests per 15 minutes
 const generalLimiter = rateLimit({
+  skip: isAttendanceBatch,
   windowMs: 15 * 60 * 1000, // 15 minutes
   max: 100, // Limit each IP to 100 requests per windowMs
   message: {
@@ -33,6 +45,7 @@ const authLimiter = rateLimit({
 
 // API rate limiter - 200 requests per 15 minutes
 const apiLimiter = rateLimit({
+  skip: isAttendanceBatch,
   windowMs: 15 * 60 * 1000,
   max: 200,
   message: {
@@ -43,6 +56,7 @@ const apiLimiter = rateLimit({
 
 // Speed limiter - Slow down repeated requests gradually
 const speedLimiter = slowDown({
+  skip: isAttendanceBatch,
   windowMs: 15 * 60 * 1000, // 15 minutes
   delayAfter: 50, // Allow 50 requests per 15 minutes, then...
   delayMs: () => 500, // Begin adding 500ms of delay per request above 50
@@ -53,6 +67,7 @@ const speedLimiter = slowDown({
 });
 
 module.exports = {
+  attendanceLimiter,
   generalLimiter,
   authLimiter,
   apiLimiter,

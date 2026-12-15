@@ -10,6 +10,8 @@ const { logAudit } = require("../utils/auditLogger");
 const router = express.Router();
 
 const { saveBatch } = require('../utils/batchAttendance');
+const { attendanceLimiter } = require('../middleware/rateLimiter');
+const { AuthorizationError } = require('../utils/errors');
 const { classScope, childFilter, validDate, isLeader } = require('../utils/childQueries');
 const { asyncHandler } = require('../middleware/errorHandler');
 
@@ -498,7 +500,7 @@ router.delete("/delete-day", authMiddleware, async (req, res) => {
 router.post('/mark-all-present', authMiddleware, asyncHandler(async (req, res) => {
   const { successful, errors } = await saveBatch(req.user, req.body, true);
   res.status(errors.length ? 409 : 200).json({
-    success: !errors.length, count: successful.length,
+    success: !errors.length, count: successful.length, successful,
     ...(errors.length && { error: 'تعذر حفظ بعض السجلات', errors }),
   });
 }));
@@ -631,7 +633,10 @@ router.get("/recent-dates", authMiddleware, async (req, res) => {
 // @route   POST /api/attendance/batch
 // @desc    Mark attendance for multiple children at once
 // @access  Protected
-router.post('/batch', authMiddleware, asyncHandler(async (req, res) => {
+router.post('/batch', attendanceLimiter, authMiddleware, asyncHandler(async (req, res) => {
+  if (req.body.userId !== undefined && req.body.userId !== String(req.user._id)) {
+    throw new AuthorizationError('تغيّر حساب تسجيل الحضور');
+  }
   const { successful, errors } = await saveBatch(req.user, req.body);
   const summary = { total: req.body.attendanceData.length, successful: successful.length, failed: errors.length };
   res.json({ success: true, data: { successful, errors, summary } });

@@ -5,7 +5,7 @@ export const dynamic = 'force-dynamic'
 
 
 
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useRef } from 'react'
 import { useAuth } from '@/context/AuthContextSimple'
 import { useRouter } from 'next/navigation'
 import { toast } from 'react-hot-toast'
@@ -25,7 +25,8 @@ import {
 import LoadingSpinner from '@/components/ui/LoadingSpinner'
 import AttendanceModal from '@/components/AttendanceModal'
 import ImageModal from '@/components/ImageModal'
-import { childrenAPI, classesAPI, attendanceAPI } from '@/services/api'
+import { useAttendanceSync, type SavedAttendance, type Status } from './useAttendanceSync'
+import { classesAPI, attendanceAPI } from '@/services/api'
 
 interface Child {
   _id: string
@@ -36,9 +37,6 @@ interface Child {
   attendanceId?: string
   notes?: string
   hasAttendanceRecord?: boolean // جديد: لمعرفة إذا كان له تسجيل حضور أصلاً
-  // Add batch editing state
-  batchStatus?: "present" | "absent" | null
-  batchNotes?: string
   // Image fields
   image?: string | null
   thumbnail?: string | null
@@ -48,6 +46,45 @@ interface Child {
 interface Class {
   _id: string
   name: string
+}
+
+interface AttendanceSession {
+  today: string
+  date: string
+  group: Class
+  children: Child[]
+}
+
+const sessionKey = (id: string) => 'attendance:session:' + id
+
+function activeClasses(groups: Class[]) {
+  return groups.filter(group => !/تجريبي|اختبار|test|experimental/i.test(group.name))
+}
+
+function readSession(id: string): AttendanceSession | undefined {
+  try {
+    const saved = JSON.parse(sessionStorage.getItem(sessionKey(id)) || 'null')
+    if (saved?.today === new Date().toISOString().slice(0, 10) && Array.isArray(saved.children)) return saved
+  } catch { /* The browser may have disabled session storage. */ }
+}
+
+function savedStatus(child: Child) {
+  if (!child.hasAttendanceRecord) return null
+  return child.isPresent ? 'present' : 'absent'
+}
+
+function applySavedAttendance(children: Child[], saved: Map<string, SavedAttendance>) {
+  return children.map(child => {
+    const record = saved.get(child._id)
+    if (!record) return child
+    return {
+      ...child,
+      isPresent: record.status === 'present',
+      hasAttendanceRecord: true,
+      attendanceId: record.attendanceId,
+      notes: record.notes ?? child.notes ?? '',
+    }
+  })
 }
 
 export default function AttendancePage() {
@@ -70,7 +107,16 @@ export default function AttendancePage() {
 
   // Batch mode state
   const [batchMode, setBatchMode] = useState(false)
-  const [batchSaving, setBatchSaving] = useState(false)
+  const [cachedRoster, setCachedRoster] = useState(false)
+  const [snapshotFailed, setSnapshotFailed] = useState(false)
+  const requestId = useRef(0)
+  const confirmedWhileLoading = useRef(new Map<string, SavedAttendance>())
+  const sync = useAttendanceSync(user?._id, { classId: selectedClass, date: selectedDate }, (scope, records) => {
+    if (scope.classId !== selectedClass || scope.date !== selectedDate) return
+    const saved = new Map(records.map(record => [record.childId, record]))
+    if (loading) records.forEach(record => confirmedWhileLoading.current.set(record.childId, record))
+    setChildren(prev => applySavedAttendance(prev, saved))
+  })
 
   // Delete day confirmation dialog state
   const [showDeleteDayDialog, setShowDeleteDayDialog] = useState(false)
@@ -98,101 +144,121 @@ export default function AttendancePage() {
   }, [isAuthenticated, isLoading, router])
 
   useEffect(() => {
-    if (isAuthenticated && user) {
-      loadClasses()
+    if (process.env.NODE_ENV !== 'production') return
+    if (!('serviceWorker' in navigator)) {
+      setSnapshotFailed(true)
+      return
+    }
+    const bundle = performance.getEntriesByType('resource').find(entry => entry.name.includes('/app/attendance/page-'))
+    const build = bundle?.name.split('/').pop() || 'v1'
+    navigator.serviceWorker.register('/attendance-sw.js?build=' + encodeURIComponent(build), {
+      scope: '/attendance/',
+    }).catch(() => setSnapshotFailed(true))
+  }, [])
 
-      // إذا كان المستخدم مدرس فصل أو خادم، يجب أن يعرض فصله فقط
-      if ((user.role === 'classTeacher' || user.role === 'servant') && user.assignedClass) {
-        setSelectedClass(user.assignedClass._id)
+  useEffect(() => {
+    if (!isAuthenticated || !user) return
+    let active = true
+    const session = readSession(user._id)
+    const assigned = user.role === 'classTeacher' || user.role === 'servant'
+    async function loadClasses() {
+      let groups: Class[] = []
+      if (assigned && user?.assignedClass) {
+        groups = [{ _id: user.assignedClass._id, name: user.assignedClass.name }]
+      } else if (!assigned) {
+        const response = await classesAPI.getAllClasses()
+        if (!active) return
+        if (response.success) {
+          groups = activeClasses(response.data || [])
+        } else if (session) {
+          groups = [session.group]
+          window.addEventListener('online', restoreClassOptions, { once: true })
+        } else toast.error('فشل في تحميل بيانات الفصول')
       }
+      const restore = session && groups.some(group => group._id === session.group._id)
+      setClasses(groups)
+      setSelectedClass(restore ? session.group._id : groups[0]?._id || '')
+      if (restore) {
+        setSelectedDate(session.date)
+        setBatchMode(true)
+      }
+      if (!groups.length) setLoading(false)
+    }
+    async function restoreClassOptions() {
+      const response = await classesAPI.getAllClasses()
+      if (active && response.success) setClasses(activeClasses(response.data || []))
+    }
+    loadClasses()
+    return () => {
+      active = false
+      window.removeEventListener('online', restoreClassOptions)
     }
   }, [isAuthenticated, user])
 
   useEffect(() => {
-    if (selectedClass && selectedDate) {
-      loadAttendanceData()
-    }
+    if (selectedClass && selectedDate) loadAttendanceData()
+    else setChildren([])
+    return () => { requestId.current++ }
   }, [selectedClass, selectedDate])
 
-  const loadClasses = async () => {
+  useEffect(() => {
+    if (!user || !batchMode || loading || !children.length) return
+    const group = classes.find(item => item._id === selectedClass)
+    if (!group) return
     try {
-      // إذا كان المستخدم مدرس فصل أو خادم، يجب أن يطلب فصله فقط
-      if ((user?.role === 'classTeacher' || user?.role === 'servant') && user?.assignedClass) {
-        // إذا كان مدرس فصل، يعرض فصله فقط
-        const classData = {
-          _id: user.assignedClass._id,
-          name: user.assignedClass.name
-        }
-        setClasses([classData])
-        setSelectedClass(user.assignedClass._id)
-      } else {
-        // إذا كان إداري، يعرض كل الفصول
-        const response = await classesAPI.getAllClasses()
-        if (response.success) {
-          // فلترة الفصول التجريبية أو الاختبارية
-          const filteredClasses = (response.data || []).filter((cls: Class) => {
-            const name = cls.name.toLowerCase()
-            return !name.includes('تجريبي') &&
-              !name.includes('اختبار') &&
-              !name.includes('test') &&
-              !name.includes('experimental')
-          })
-
-          setClasses(filteredClasses)
-          if (filteredClasses.length > 0) {
-            setSelectedClass(filteredClasses[0]._id)
-          }
-        } else {
-          toast.error('فشل في تحميل بيانات الفصول')
-        }
+      // Only keep the current class in this tab. No images, phone numbers or auth tokens.
+      const snapshot: AttendanceSession = {
+        today: new Date().toISOString().slice(0, 10), date: selectedDate,
+        group: { _id: group._id, name: group.name },
+        children: children.map(({ _id, name, classId, className, isPresent, hasAttendanceRecord, attendanceId, notes }) =>
+          ({ _id, name, classId, className, isPresent, hasAttendanceRecord, attendanceId, notes })),
       }
-    } catch (error) {
-      console.error('Error loading classes:', error)
-      toast.error('حدث خطأ في تحميل البيانات')
-    }
-  }
+      sessionStorage.setItem(sessionKey(user._id), JSON.stringify(snapshot))
+    } catch { setSnapshotFailed(true) }
+  }, [batchMode, loading, children, selectedDate, selectedClass, classes, user])
+
+  useEffect(() => {
+    if (!sync.online || !cachedRoster || sync.current.size || !batchMode) return
+    const timer = setTimeout(() => loadAttendanceData(), 1000)
+    return () => clearTimeout(timer)
+  }, [cachedRoster, sync.online, sync.current.size, batchMode, selectedClass, selectedDate])
 
   const loadAttendanceData = async () => {
-    if (!selectedDate || !selectedClass) return
-
+    if (!selectedDate || !selectedClass || !user) return
+    const id = ++requestId.current
+    confirmedWhileLoading.current.clear()
     setLoading(true)
-    try {
-      // Use the new API to get children with attendance status
-      const response = await attendanceAPI.getChildrenWithStatus(selectedDate, selectedClass)
-
-      if (response.success && response.data) {
-        // Transform data to match our interface
-        const childrenWithAttendance = response.data.map((child: any) => ({
-          _id: child._id,
-          name: child.name,
-          classId: child.class?._id || child.classId,
-          className: child.className,
-          isPresent: child.attendance ? child.attendance.status === 'present' : undefined, // undefined means not recorded
-          attendanceId: child.attendance?._id,
-          notes: child.attendance?.notes || '',
-          hasAttendanceRecord: !!child.attendance, // لمعرفة إذا كان له تسجيل أصلاً
-          // Reset batch state when loading new data
-          batchStatus: null,
-          batchNotes: "",
-          // Image fields
-          image: child.image || null,
-          thumbnail: child.thumbnail || null,
-          optimizedImage: child.optimizedImage || null,
-        }))
-
-        setChildren(childrenWithAttendance)
+    const response = await attendanceAPI.getChildrenWithStatus(selectedDate, selectedClass)
+    if (id !== requestId.current) return
+    let roster: Child[] = []
+    if (response.success && response.data) {
+      roster = response.data.map((child: any) => ({
+        _id: child._id,
+        name: child.name,
+        classId: child.class?._id || child.classId,
+        className: child.className,
+        isPresent: child.attendance ? child.attendance.status === 'present' : undefined,
+        attendanceId: child.attendance?._id,
+        notes: child.attendance?.notes || '',
+        hasAttendanceRecord: !!child.attendance,
+        image: child.image || null,
+        thumbnail: child.thumbnail || null,
+        optimizedImage: child.optimizedImage || null,
+      }))
+      setCachedRoster(false)
+    } else {
+      const session = readSession(user._id)
+      if (session && session.date === selectedDate && session.group._id === selectedClass &&
+          (!response.status || response.status >= 500 || response.status === 429)) {
+        roster = session.children
+        setCachedRoster(true)
       } else {
-        console.error('Failed to load children with status:', response.error)
         toast.error(response.error || 'فشل في تحميل بيانات الحضور')
-        setChildren([])
+        setCachedRoster(false)
       }
-    } catch (error) {
-      console.error('Error loading attendance data:', error)
-      toast.error('حدث خطأ في تحميل البيانات')
-      setChildren([])
-    } finally {
-      setLoading(false)
     }
+    setChildren(applySavedAttendance(roster, confirmedWhileLoading.current))
+    setLoading(false)
   }
 
   const openAttendanceModal = (child: Child) => {
@@ -297,7 +363,14 @@ export default function AttendancePage() {
 
       if (response.success) {
         toast.success('تم تسجيل حضور جميع الأطفال')
-        loadAttendanceData()
+        const records: SavedAttendance[] = response.data.successful ?? []
+        const saved = new Map(records.map(record => [record.childId, record]))
+        if (saved.size === children.length && children.every(child => saved.has(child._id))) {
+          setChildren(applySavedAttendance(children, saved))
+        } else {
+          // The class roster changed, or the server only returned a count.
+          await loadAttendanceData()
+        }
       } else {
         toast.error(response.error || 'فشل في تسجيل الحضور الجماعي')
       }
@@ -338,193 +411,83 @@ export default function AttendancePage() {
     }
   }
 
-  // Toggle child's batch status
-  const toggleChildBatchStatus = (
-    childId: string,
-    status: "present" | "absent"
-  ) => {
-    setChildren((prev) =>
-      prev.map((child) => {
-        if (child._id === childId) {
-          const newStatus = child.batchStatus === status ? null : status;
-          return {
-            ...child,
-            batchStatus: newStatus,
-          };
-        }
-        return child;
-      })
-    );
-  };
+  const statusOf = (child: Child) => sync.current.get(child._id)?.status ?? savedStatus(child)
 
-  // Update batch notes for a child
-  const updateChildBatchNotes = (childId: string, notes: string) => {
-    setChildren((prev) =>
-      prev.map((child) => {
-        if (child._id === childId) {
-          return {
-            ...child,
-            batchNotes: notes,
-          };
-        }
-        return child;
-      })
-    );
-  };
+  const markChildren = (targets: Child[], status: Status) => {
+    const changes = targets.filter(child => statusOf(child) !== status || sync.current.get(child._id)?.error)
+    if (changes.length) sync.enqueue(changes.map(child => ({ childId: child._id, status })))
+  }
 
-  // Save all batch changes
-  const saveBatchAttendance = async () => {
-    if (!selectedDate) {
-      toast.error("يرجى تحديد التاريخ");
-      return;
+  const finishBatch = () => {
+    if (user) {
+      try { sessionStorage.removeItem(sessionKey(user._id)) } catch { setSnapshotFailed(true) }
     }
+    setBatchMode(false)
+  }
 
-    // Get children with batch changes
-    const changedChildren = children.filter(
-      (child) => child.batchStatus !== null && child.batchStatus !== undefined
-    );
-
-    if (changedChildren.length === 0) {
-      toast.error("لا توجد تغييرات لحفظها");
-      return;
-    }
-
-    setBatchSaving(true);
-    try {
-      const attendanceData = changedChildren.map((child) => ({
-        childId: child._id,
-        status: child.batchStatus!,
-        notes: child.batchNotes || "",
-      }));
-
-      const response = await attendanceAPI.batchSave(
-        attendanceData,
-        selectedDate
-      );
-
-      if (response.success) {
-        const { successful, errors, summary } = response.data;
-
-        if (summary.successful > 0) {
-          toast.success(`تم تسجيل حضور ${summary.successful} طفل بنجاح`);
-        }
-
-        if (summary.failed > 0) {
-          toast.error(`فشل في تسجيل ${summary.failed} سجل`);
-          console.error("Failed records:", errors);
-        }
-
-        // Reset batch mode and reload data
-        setBatchMode(false);
-        setChildren((prev) =>
-          prev.map((child) => ({
-            ...child,
-            batchStatus: null,
-            batchNotes: "",
-          }))
-        );
-
-        // Reload attendance data
-        await loadAttendanceData();
-      } else {
-        throw new Error(response.error || "فشل في تسجيل الحضور الجماعي");
-      }
-    } catch (error: any) {
-      console.error("Error saving batch attendance:", error);
-      toast.error(error.message || "حدث خطأ في تسجيل الحضور الجماعي");
-    } finally {
-      setBatchSaving(false);
-    }
-  };
-
-  // Cancel batch mode
-  const cancelBatchMode = () => {
-    setBatchMode(false);
-    setChildren((prev) =>
-      prev.map((child) => ({
-        ...child,
-        batchStatus: null,
-        batchNotes: "",
-      }))
-    );
-  };
-
-  // Mark all as present in batch mode
-  const markAllPresentBatch = () => {
-    setChildren((prev) =>
-      prev.map((child) => ({
-        ...child,
-        batchStatus: "present",
-      }))
-    );
-  };
-
-  // Mark all as absent in batch mode
-  const markAllAbsentBatch = () => {
-    setChildren((prev) =>
-      prev.map((child) => ({
-        ...child,
-        batchStatus: "absent",
-      }))
-    );
-  };
-
-  // Render batch controls
   const renderBatchControls = () => {
-    if (!batchMode) return null;
-
-    const changedCount = children.filter(
-      (child) => child.batchStatus !== null
-    ).length;
-
+    const errors = sync.pending.filter(row => row.error)
+    const pending = sync.pending.length
+    if (!batchMode && !pending) return null
     return (
-      <div className="bg-blue-50 border border-blue-200 rounded-lg p-4 mb-6">
-        <div className="flex items-center justify-between mb-4">
-          <div className="flex items-center gap-2">
-            <DocumentCheckIcon className="h-5 w-5 text-blue-600" />
-            <h3 className="text-lg font-semibold text-blue-800">
-              وضع التسجيل الجماعي
+      <section className="mb-6 rounded-lg border border-blue-200 bg-blue-50 p-4">
+        {batchMode && (
+          <div className="flex items-center justify-between gap-2">
+            <h3 className="flex items-center gap-2 font-semibold text-blue-900">
+              <DocumentCheckIcon className="h-5 w-5" />
+              التسجيل الجماعي
             </h3>
+            <button onClick={finishBatch} className="rounded-md bg-white px-3 py-2 text-sm text-blue-800 border border-blue-200">
+              إنهاء التسجيل
+            </button>
           </div>
-          <div className="text-sm text-blue-600">تم تحديد {changedCount} طفل</div>
+        )}
+        <div role="status" className="my-2 text-sm leading-6">
+          <p className={errors.length ? 'text-red-700' : pending || !sync.online ? 'text-amber-800' : 'text-green-800'}>
+            {!sync.online ? 'الإنترنت مفصول. هنبعت التسجيلات تلقائيًا لما الاتصال يرجع.'
+              : errors.length ? 'فيه تسجيلات محتاجة مراجعة.'
+              : pending ? (sync.sending.size ? 'جاري الحفظ على السيرفر…' : 'في انتظار المزامنة التلقائية…')
+              : 'الحفظ تلقائي بمجرد اختيار حاضر أو غائب.'}
+          </p>
+          {pending > 0 && (
+            <div className="flex flex-wrap items-center gap-3 text-amber-900">
+              <span>{sync.storageFailed ? 'لم يتأكد الحفظ' : 'محفوظ على الجهاز فقط'} ({pending})</span>
+              {sync.online && !sync.sending.size && (
+                <button className="font-semibold underline" onClick={sync.retry}>إعادة المحاولة</button>
+              )}
+            </div>
+          )}
+          {pending > sync.current.size && <p>فيه {pending - sync.current.size} تسجيلات معلّقة لفصل أو تاريخ تاني.</p>}
+          {sync.storageFailed && <p className="text-red-700">تعذر التخزين في المتصفح. خليك في الصفحة لحد ما الحفظ يتأكد.</p>}
+          {snapshotFailed && <p className="text-amber-800">فتح القائمة من غير إنترنت بعد التحديث ممكن ما يشتغلش على المتصفح ده.</p>}
+          {cachedRoster && <p>بتشوف آخر نسخة من قائمة الفصل على الجهاز.</p>}
         </div>
-
-        <div className="flex flex-wrap gap-2 mb-4">
-          <button
-            onClick={markAllPresentBatch}
-            className="px-3 py-1 bg-green-100 text-green-700 rounded-md text-sm hover:bg-green-200 transition-colors"
-          >
-            تحديد الكل حاضر
-          </button>
-          <button
-            onClick={markAllAbsentBatch}
-            className="px-3 py-1 bg-red-100 text-red-700 rounded-md text-sm hover:bg-red-200 transition-colors"
-          >
-            تحديد الكل غائب
-          </button>
-        </div>
-
-        <div className="flex gap-2">
-          <button
-            onClick={saveBatchAttendance}
-            disabled={batchSaving || changedCount === 0}
-            className="flex items-center gap-2 px-4 py-2 bg-blue-600 text-white rounded-md hover:bg-blue-700 disabled:bg-gray-400 transition-colors"
-          >
-            {batchSaving && (
-              <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-white"></div>
-            )}
-            حفظ الحضور ({changedCount})
-          </button>
-          <button
-            onClick={cancelBatchMode}
-            className="px-4 py-2 bg-gray-300 text-gray-700 rounded-md hover:bg-gray-400 transition-colors"
-          >
-            إلغاء
-          </button>
-        </div>
-      </div>
-    );
-  };
+        {errors.map(row => (
+          <div key={row.revision} className="mb-3 text-sm text-red-800">
+            <p>{classes.find(group => group._id === row.classId)?.name} · {row.date} · {children.find(child => child._id === row.childId)?.name || 'طفل غير متاح'}</p>
+            <p>{row.error}</p>
+            <button className="underline" onClick={() => {
+              if (window.confirm('تجاهل التغيير المعلّق على الجهاز؟ لن يتم حذف أي سجل من السيرفر.')) sync.discard(row)
+            }}>تجاهل التغيير المعلّق</button>
+          </div>
+        ))}
+        {batchMode && (
+          <div className="flex flex-wrap gap-2">
+            <button onClick={() => markChildren(children, 'present')}
+              disabled={loading}
+              className="px-3 py-2 bg-green-100 text-green-800 rounded-md text-sm hover:bg-green-200">
+              تسجيل الكل حاضر
+            </button>
+            <button onClick={() => markChildren(children, 'absent')}
+              disabled={loading}
+              className="px-3 py-2 bg-red-100 text-red-800 rounded-md text-sm hover:bg-red-200">
+              تسجيل الكل غائب
+            </button>
+          </div>
+        )}
+      </section>
+    )
+  }
 
   // Open image modal
   const openImageModal = (imageUrl: string | null | undefined, childName: string) => {
@@ -547,14 +510,8 @@ export default function AttendancePage() {
 
   // Render child row for batch mode
   const renderChildRowBatch = (child: Child) => {
-    const currentStatus =
-      child.batchStatus !== null
-        ? child.batchStatus
-        : child.hasAttendanceRecord
-          ? child.isPresent
-            ? "present"
-            : "absent"
-          : null;
+    const pending = sync.current.get(child._id)
+    const currentStatus = statusOf(child)
 
     return (
       <div key={child._id} className="bg-white border rounded-lg p-4 shadow-sm">
@@ -590,9 +547,10 @@ export default function AttendancePage() {
               <p className="text-sm text-gray-500">{child.className}</p>
             </div>
           </div>
-          <div className="flex items-center gap-2">
+          <div className="flex shrink-0 items-center gap-2">
             <button
-              onClick={() => toggleChildBatchStatus(child._id, "present")}
+              onClick={() => markChildren([child], 'present')}
+              aria-pressed={currentStatus === 'present'}
               className={`p-2 rounded-full transition-colors ${currentStatus === "present"
                   ? "bg-green-100 text-green-600 ring-2 ring-green-300"
                   : "bg-gray-100 text-gray-400 hover:bg-green-50 hover:text-green-500"
@@ -602,7 +560,8 @@ export default function AttendancePage() {
               <CheckCircleIcon className="h-5 w-5" />
             </button>
             <button
-              onClick={() => toggleChildBatchStatus(child._id, "absent")}
+              onClick={() => markChildren([child], 'absent')}
+              aria-pressed={currentStatus === 'absent'}
               className={`p-2 rounded-full transition-colors ${currentStatus === "absent"
                   ? "bg-red-100 text-red-600 ring-2 ring-red-300"
                   : "bg-gray-100 text-gray-400 hover:bg-red-50 hover:text-red-500"
@@ -616,12 +575,19 @@ export default function AttendancePage() {
 
         <div>
           <textarea
-            value={child.batchNotes || child.notes || ""}
-            onChange={(e) => updateChildBatchNotes(child._id, e.target.value)}
-            placeholder="ملاحظات..."
+            disabled={!currentStatus}
+            value={pending?.notes ?? child.notes ?? ''}
+            onChange={e => currentStatus && sync.enqueue([{ childId: child._id, status: currentStatus, notes: e.target.value }], 650)}
+            aria-label={`ملاحظات ${child.name}`}
+            placeholder={currentStatus ? 'ملاحظات...' : 'حدّد حاضر أو غائب الأول'}
             className="w-full p-2 border border-gray-200 rounded-md text-sm resize-none"
             rows={2}
           />
+          <p className={`mt-1 text-xs ${pending?.error ? 'text-red-700' : pending ? 'text-amber-800' : currentStatus ? 'text-green-700' : 'text-gray-500'}`}>
+            {pending ? pending.error || (sync.sending.has(pending.revision) ? 'جاري الحفظ…'
+              : sync.storageFailed ? 'لم يتأكد الحفظ' : 'محفوظ على الجهاز فقط')
+              : currentStatus ? 'تم الحفظ على السيرفر' : 'لم يُسجل'}
+          </p>
         </div>
       </div>
     );
@@ -633,9 +599,9 @@ export default function AttendancePage() {
   )
 
   // حساب الإحصائيات
-  const presentCount = children.filter(child => child.hasAttendanceRecord && child.isPresent).length
-  const absentCount = children.filter(child => child.hasAttendanceRecord && !child.isPresent).length
-  const notRecordedCount = children.filter(child => !child.hasAttendanceRecord).length
+  const presentCount = children.filter(child => statusOf(child) === 'present').length
+  const absentCount = children.filter(child => statusOf(child) === 'absent').length
+  const notRecordedCount = children.length - presentCount - absentCount
   const totalCount = children.length
   const attendanceRate = totalCount > 0 ? Math.round((presentCount / totalCount) * 100) : 0
 
@@ -673,6 +639,7 @@ export default function AttendancePage() {
               {!batchMode && (
                 <button
                   onClick={() => setBatchMode(true)}
+                  disabled={loading || saving || !selectedClass || !selectedDate || !children.length}
                   className="flex items-center gap-2 px-4 py-2 bg-blue-600 text-white rounded-md hover:bg-blue-700 transition-colors text-sm"
                 >
                   <DocumentCheckIcon className="h-4 w-4" />
@@ -704,7 +671,7 @@ export default function AttendancePage() {
                   onChange={(e) => setSelectedClass(e.target.value)}
                   className="input-field"
                   title="اختر الفصل"
-                  disabled={batchMode}
+                  disabled={batchMode || saving}
                 >
                   <option value="">اختر الفصل</option>
                   {classes.map(classItem => (
@@ -740,15 +707,15 @@ export default function AttendancePage() {
                   onChange={(e) => setSelectedDate(e.target.value)}
                   className="input-field pr-10"
                   title="اختر التاريخ"
-                  disabled={batchMode}
+                  disabled={batchMode || saving}
                 />
               </div>
             </div>
 
-            <div className="flex items-end">
+            {!batchMode && <div className="flex items-end">
               <button
                 onClick={markAllPresent}
-                disabled={saving || !selectedClass || children.length === 0 || batchMode}
+                disabled={saving || loading || sync.current.size > 0 || !selectedDate || !selectedClass || children.length === 0}
                 className="btn-success w-full disabled:opacity-50"
               >
                 {saving ? (
@@ -760,7 +727,7 @@ export default function AttendancePage() {
                   'تسجيل حضور الكل'
                 )}
               </button>
-            </div>
+            </div>}
           </div>
 
           {/* Delete Day Attendance Button */}
@@ -768,7 +735,7 @@ export default function AttendancePage() {
             <div className="mt-4 pt-4 border-t border-gray-200">
               <button
                 onClick={() => setShowDeleteDayDialog(true)}
-                disabled={saving || deletingDay}
+                disabled={saving || deletingDay || sync.current.size > 0}
                 className="w-full px-4 py-2 bg-red-600 text-white rounded-md hover:bg-red-700 disabled:opacity-50 transition-colors font-medium flex items-center justify-center gap-2"
               >
                 <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor" className="w-5 h-5">
@@ -784,7 +751,7 @@ export default function AttendancePage() {
 
           {/* Statistics */}
           {selectedClass && children.length > 0 && (
-            <div className="grid grid-cols-1 md:grid-cols-4 gap-4 pt-4 border-t">
+            <div className="grid grid-cols-2 md:grid-cols-4 gap-4 pt-4 border-t">
               <div className="text-center">
                 <div className="text-2xl font-bold text-green-600">{presentCount}</div>
                 <div className="text-sm text-gray-600">حاضر</div>
@@ -932,7 +899,11 @@ export default function AttendancePage() {
 
                       <div className="flex items-center space-x-3 space-x-reverse">
                         {/* عرض حالة الحضور */}
-                        {child.hasAttendanceRecord ? (
+                        {sync.current.has(child._id) ? (
+                          <span className="px-2 py-1 text-xs rounded-full bg-amber-100 text-amber-900">
+                            {statusOf(child) === 'present' ? 'حاضر' : 'غائب'} · معلّق
+                          </span>
+                        ) : child.hasAttendanceRecord ? (
                           <span className={`px-2 py-1 text-xs rounded-full ${child.isPresent
                               ? 'bg-green-100 text-green-800'
                               : 'bg-red-100 text-red-800'
@@ -951,7 +922,7 @@ export default function AttendancePage() {
                         {/* زر تسجيل الحضور */}
                         <button
                           onClick={() => openAttendanceModal(child)}
-                          disabled={saving}
+                          disabled={saving || sync.current.size > 0}
                           className="px-3 py-1 text-sm bg-blue-600 text-white rounded-lg hover:bg-blue-700 disabled:opacity-50 transition-colors"
                           title="تسجيل الحضور"
                         >
