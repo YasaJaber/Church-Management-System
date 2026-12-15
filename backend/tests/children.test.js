@@ -81,6 +81,21 @@ test('cursor ties, literal substring, filtered totals, and class boundaries', as
   await request('/statistics/summary?classId=' + second.id, teacher, null, 403);
 });
 
+test('numbered pages report totals, match the cursor order and clamp past the end', async () => {
+  const one = await request('/children/page', teacher);
+  const two = await request('/children/page?page=2', teacher);
+  assert.deepEqual([one.page, one.total, two.page, two.total], [1, 36, 2, 36]);
+  assert.deepEqual(two.data, (await request('/children/page?cursor=' + one.nextCursor, teacher)).data);
+  const last = await request('/children/page?page=9', teacher);
+  assert.equal(last.page, 2);
+  assert.deepEqual(last.data, two.data);
+  const hits = await request('/children/page?page=2&q=' + encodeURIComponent('مكرر'), teacher);
+  assert.deepEqual([hits.total, hits.data.length], [35, 5]);
+  const none = await request('/children/page?page=3&q=zzzz', teacher);
+  assert.deepEqual([none.page, none.total, none.data.length], [1, 0, 0]);
+  for (const page of ['0', '-1', 'x', '1.5']) await request('/children/page?page=' + page, teacher, null, 400);
+});
+
 test('historical class, missing children, batch upserts, pastoral care, and cache invalidation', async () => {
   await Attendance.create([child._id, new mongoose.Types.ObjectId()].map(person =>
     ({ date, person, type: 'child', personModel: 'Child', recordedBy: admin._id, class: second._id, status: 'absent' })));

@@ -47,11 +47,19 @@ function pageQuery(scope, q, cursor) {
     .select('name class phone image birthDate notes').lean();
 }
 
-async function childPage(user, { classId, q = '', cursor, limit = '30' }) {
+// Pages are addressed by number, or by the cursor of the previous page.
+async function childPage(user, { classId, q = '', cursor, page = '1', limit = '30' }) {
   const scope = classScope(user, classId);
   if (typeof limit !== 'string' || !/^(?:[1-9]\d?|100)$/.test(limit)) throw new ValidationError('حجم الصفحة غير صحيح');
+  if (typeof page !== 'string' || !/^[1-9]\d{0,5}$/.test(page)) throw new ValidationError('رقم الصفحة غير صحيح');
   const query = pageQuery(scope, q, cursor);
-  return cached('children', ['page', user.role, scope, cursor, limit], q ? 0 : 300, async () => {
+  const seconds = q ? 0 : 300;
+  return cached('children', ['page', user.role, scope, cursor, page, limit], seconds, async () => {
+    const total = await cached('children', ['total', user.role, scope], seconds, () =>
+      Child.countDocuments(childFilter(scope, q)));
+    // Deletions can leave the requested page past the end; serve the last one instead.
+    const number = Math.min(Number(page), Math.max(1, Math.ceil(total / Number(limit))));
+    if (!cursor) query.skip((number - 1) * Number(limit));
     const rows = await query.limit(Number(limit) + 1);
     let nextCursor = null;
     if (rows.length > Number(limit)) {
@@ -59,7 +67,8 @@ async function childPage(user, { classId, q = '', cursor, limit = '30' }) {
       const { name, _id } = rows[rows.length - 1];
       nextCursor = Buffer.from(JSON.stringify({ name, _id })).toString('base64url');
     }
-    return { success: true, data: rows.map(({ class: classId, ...item }) => ({ ...item, classId })), nextCursor };
+    return { success: true, data: rows.map(({ class: classId, ...item }) => ({ ...item, classId })), nextCursor,
+      total, page: number };
   });
 }
 

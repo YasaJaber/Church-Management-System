@@ -15,7 +15,8 @@ export interface ChildCard {
 
 interface ChildPage {
   data: ChildCard[]
-  nextCursor: string | null
+  page: number
+  total: number
 }
 
 interface Group {
@@ -25,6 +26,7 @@ interface Group {
   count: number
 }
 
+const PAGE_SIZE = 30
 const options = { shouldRetryOnError: false, dedupingInterval: 1000 }
 
 export function useChildPages(search: string, classId = '', enabled = true, showPage = true) {
@@ -39,13 +41,12 @@ export function useChildPages(search: string, classId = '', enabled = true, show
   const scope = JSON.stringify([user?._id, user?.role, user?.assignedClass?._id])
   const active = enabled && isAuthenticated && !!user
   const filter = JSON.stringify([scope, q, classId])
-  const [history, setHistory] = useState({ filter, cursors: [''] })
-  const cursors = history.filter === filter ? history.cursors : ['']
-  const cursor = cursors[cursors.length - 1]
+  const [position, setPosition] = useState({ filter, number: 1 })
+  const requested = position.filter === filter ? position.number : 1
   const directory = useSWR<Group[]>(active ? ['child-groups', scope, q] : null,
     async () => (await api.get('/children/directory', { params: { q } })).data.data, options)
-  const page = useSWR<ChildPage>(active && showPage ? ['child-page', scope, q, classId, cursor] : null,
-    async () => (await api.get('/children/page', { params: { classId, cursor, q } })).data, options)
+  const page = useSWR<ChildPage>(active && showPage ? ['child-page', scope, q, classId, requested] : null,
+    async () => (await api.get('/children/page', { params: { classId, page: requested, limit: PAGE_SIZE, q } })).data, options)
 
   const groups = directory.data || []
   const names = new Map(groups.map(group => [group._id, group.name]))
@@ -55,10 +56,10 @@ export function useChildPages(search: string, classId = '', enabled = true, show
     thumbnail: child.image?.replace('/upload/', '/upload/c_fill,w_80,h_80,f_auto,q_auto/'),
     optimizedImage: child.image?.replace('/upload/', '/upload/f_auto,q_auto/'),
   }))
-  const previous = () => setHistory({ filter, cursors: cursors.slice(0, -1) })
-  const next = () => {
-    if (page.data?.nextCursor) setHistory({ filter, cursors: [...cursors, page.data.nextCursor] })
-  }
+  // The server returns the last page when the requested one no longer exists, e.g. after a deletion.
+  const number = page.data?.page ?? requested
+  const total = page.data?.total ?? 0
+  const from = (number - 1) * PAGE_SIZE + 1
 
   async function refresh(updated?: ChildCard) {
     const old = children.find(child => child._id === updated?._id)
@@ -72,7 +73,6 @@ export function useChildPages(search: string, classId = '', enabled = true, show
       )
       return
     }
-    setHistory({ filter, cursors: [''] })
     await mutate(key => Array.isArray(key) && key[1] === scope &&
       ['child-page', 'child-groups'].includes(key[0]), undefined, { revalidate: true })
   }
@@ -81,6 +81,9 @@ export function useChildPages(search: string, classId = '', enabled = true, show
     children, groups, q, refresh,
     loading: directory.isLoading || page.isLoading || search.trim() !== q,
     error: directory.error || page.error,
-    pagination: { previous, next, number: cursors.length, hasNext: !!page.data?.nextCursor },
+    pagination: {
+      number, total, from, to: from + children.length - 1, pages: Math.ceil(total / PAGE_SIZE),
+      go: (target: number) => setPosition({ filter, number: target }),
+    },
   }
 }
