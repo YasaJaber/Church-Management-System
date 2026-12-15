@@ -6,96 +6,12 @@ const { authMiddleware } = require("../middleware/auth");
 
 const router = express.Router();
 
-// Helper function to get the most recent date with actual attendance records
-const getMostRecentAttendanceDate = async (childrenIds) => {
-  try {
-    console.log("📅 Getting last 4 actual attendance dates");
-    
-    // Get all attendance records for children (no filters)
-    const allAttendanceRecords = await Attendance.find({
-      type: "child",
-      person: { $in: childrenIds }
-    })
-    .select('date')
-    .lean(); // Use lean for better performance
-    
-    if (allAttendanceRecords.length === 0) {
-      console.log("📅 No attendance records found at all");
-      return null;
-    }
-    
-    // Convert all dates to YYYY-MM-DD format and collect unique dates
-    const uniqueDates = new Set();
-    
-    for (const record of allAttendanceRecords) {
-      let dateStr;
-      
-      if (record.date instanceof Date) {
-        // Actual Date object
-        dateStr = record.date.toISOString().split('T')[0];
-      } else if (typeof record.date === 'string') {
-        if (record.date.match(/^\d{4}-\d{2}-\d{2}$/)) {
-          // Already in YYYY-MM-DD format
-          dateStr = record.date;
-        } else {
-          // String representation of Date object
-          const dateObj = new Date(record.date);
-          if (!isNaN(dateObj.getTime())) {
-            dateStr = dateObj.toISOString().split('T')[0];
-          } else {
-            console.warn(`⚠️ Invalid date format: ${record.date}`);
-            continue;
-          }
-        }
-      }
-      
-      if (dateStr) {
-        uniqueDates.add(dateStr);
-      }
-    }
-    
-    // Convert to array and sort (most recent first)
-    const sortedDates = Array.from(uniqueDates).sort((a, b) => {
-      return new Date(b).getTime() - new Date(a).getTime();
-    });
-    
-    console.log(`📊 Found ${sortedDates.length} recent attendance dates:`, sortedDates.slice(0, 4));
-    
-    // Return the most recent date that actually has attendance records
-    const mostRecentDate = sortedDates[0] || null;
-    
-    if (mostRecentDate) {
-      // Verify this date actually has attendance records
-      const recordsForDate = await Attendance.countDocuments({
-        $or: [
-          { date: mostRecentDate }, // YYYY-MM-DD format
-          { date: new Date(mostRecentDate + 'T00:00:00.000Z') }, // Date object
-          { date: new Date(mostRecentDate).toString() } // String format
-        ],
-        type: "child",
-        person: { $in: childrenIds }
-      });
-      
-      console.log(`� Most recent date ${mostRecentDate} has ${recordsForDate} attendance records`);
-      
-      if (recordsForDate > 0) {
-        return mostRecentDate;
-      } else {
-        console.log(`⚠️ Most recent date ${mostRecentDate} has no actual records, trying next date`);
-        // Try the next date if available
-        if (sortedDates.length > 1) {
-          return sortedDates[1];
-        }
-      }
-    }
-    
-    console.log(`📅 No valid attendance date found`);
-    return null;
-  } catch (error) {
-    console.error("❌ Error finding recent attendance date:", error);
-    return null;
-  }
-};
+// Dates are stored as ISO calendar strings. Use the latest matching key, not the full history.
+async function getMostRecentAttendanceDate(childrenIds) {
+  const record = await Attendance.findOne({ type: 'child', person: { $in: childrenIds } })
+    .select('date -_id').sort({ date: -1 }).lean();
+  return record?.date || null;
+}
 
 // @route   GET /api/pastoral-care/absent-children
 // @desc    Get children who were absent on the most recent attendance date
@@ -126,64 +42,18 @@ router.get("/absent-children", authMiddleware, async (req, res) => {
       });
     }
 
-    // Get all active children based on role
-    const allChildren = await Child.find(childrenQuery).populate("class");
-    console.log(`👶 Found ${allChildren.length} children to check`);
-
-    if (allChildren.length === 0) {
-      return res.json({
-        success: true,
-        data: [],
-        date: "",
-        message: "No children found for your access level"
-      });
-    }
-
-    // Find the most recent date with attendance records (any day, not just Friday)
-    const mostRecentAttendanceDate = await getMostRecentAttendanceDate(
-      allChildren.map(child => child._id)
-    );
-    
+    const ids = await Child.distinct('_id', childrenQuery);
+    const mostRecentAttendanceDate = ids.length ? await getMostRecentAttendanceDate(ids) : null;
     if (!mostRecentAttendanceDate) {
-      return res.json({
-        success: true,
-        data: [],
-        date: "",
-        totalAbsent: 0,
-        totalChildren: allChildren.length,
-        message: "No attendance records found for these children"
-      });
+      return res.json({ success: true, data: [], date: '', totalAbsent: 0, totalChildren: ids.length });
     }
-    
-    console.log(`📅 Most recent attendance date: ${mostRecentAttendanceDate}`);
-    
-    // Get attendance records for the most recent attendance date using exact matching
-    console.log(`🔍 Searching for attendance records on date: ${mostRecentAttendanceDate}`);
-    
-    const attendanceRecords = await Attendance.find({
-      date: mostRecentAttendanceDate, // Use exact string match only
-      type: "child",
-      person: { $in: allChildren.map(child => child._id) }
+    const absentIds = await Attendance.distinct('person', {
+      date: mostRecentAttendanceDate, type: 'child', status: 'absent', person: { $in: ids },
     });
-    
-    console.log(`📊 Found ${attendanceRecords.length} attendance records for ${mostRecentAttendanceDate}`);
-    console.log(`📊 Records breakdown:`, attendanceRecords.map(r => ({ 
-      child: r.person.toString().slice(-4), 
-      status: r.status 
-    })));
+    const absentChildren = await Child.find({ ...childrenQuery, _id: { $in: absentIds } })
+      .select('name phone parentPhone parent1_phone parent2_phone parentName image class')
+      .populate('class', 'name stage grade');
 
-    // Find children who were explicitly marked as ABSENT (status = "absent")
-    const absentChildIds = attendanceRecords
-      .filter(record => record.status === "absent")
-      .map(record => record.person.toString());
-
-    // Get the actual absent children objects
-    const absentChildren = allChildren.filter(child => 
-      absentChildIds.includes(child._id.toString())
-    );
-
-    console.log(`🚫 Found ${absentChildren.length} children explicitly marked as absent`);
-    
     // If no children were marked as absent, return empty list
     if (absentChildren.length === 0) {
       return res.json({
@@ -191,36 +61,15 @@ router.get("/absent-children", authMiddleware, async (req, res) => {
         data: [],
         date: mostRecentAttendanceDate,
         totalAbsent: 0,
-        totalChildren: allChildren.length,
+        totalChildren: ids.length,
         message: "No children were explicitly marked as absent on the most recent attendance date"
       });
     }
 
-    // Get existing pastoral care records for these absent children
-    const existingPastoralCare = await PastoralCare.find({
-      child: { $in: absentChildren.map(child => child._id) },
-      absentDate: mostRecentAttendanceDate,
-      isActive: true
-    });
-
-    console.log(`📝 Found ${existingPastoralCare.length} existing pastoral care records`);
-
-    // Get children who were already removed from pastoral care (isActive: false)
-    const removedPastoralCare = await PastoralCare.find({
-      child: { $in: absentChildren.map(child => child._id) },
-      absentDate: mostRecentAttendanceDate,
-      isActive: false
-    });
-
-    const removedChildIds = removedPastoralCare.map(record => record.child.toString());
-    console.log(`🗑️ Found ${removedChildIds.length} children already removed from pastoral care`);
-
-    // Filter out children who were already removed from pastoral care
-    const finalAbsentChildren = absentChildren.filter(child => 
-      !removedChildIds.includes(child._id.toString())
-    );
-
-    console.log(`📋 Final absent children (after filtering removed): ${finalAbsentChildren.length}`);
+    const records = await PastoralCare.find({ child: { $in: absentIds }, absentDate: mostRecentAttendanceDate }).lean();
+    const removed = new Set(records.filter(r => !r.isActive).map(r => String(r.child)));
+    const byChild = new Map(records.map(r => [String(r.child), r]));
+    const finalAbsentChildren = absentChildren.filter(child => !removed.has(child.id));
 
     // If no children need pastoral care, return empty list
     if (finalAbsentChildren.length === 0) {
@@ -229,17 +78,14 @@ router.get("/absent-children", authMiddleware, async (req, res) => {
         data: [],
         date: mostRecentAttendanceDate,
         totalAbsent: 0,
-        totalChildren: allChildren.length,
+        totalChildren: ids.length,
         message: "All absent children have already been contacted"
       });
     }
 
     // Create response data with pastoral care status
     const responseData = finalAbsentChildren.map(child => {
-      const pastoralRecord = existingPastoralCare.find(
-        record => record.child.toString() === child._id.toString()
-      );
-
+      const pastoralRecord = byChild.get(child.id);
       return {
         _id: child._id,
         name: child.name,
@@ -271,7 +117,7 @@ router.get("/absent-children", authMiddleware, async (req, res) => {
       data: responseData,
       date: mostRecentAttendanceDate,
       totalAbsent: finalAbsentChildren.length,
-      totalChildren: allChildren.length,
+      totalChildren: ids.length,
       message: `Found ${finalAbsentChildren.length} children who were marked as absent on ${mostRecentAttendanceDate}`
     });
 

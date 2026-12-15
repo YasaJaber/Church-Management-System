@@ -28,7 +28,9 @@ import {
 } from '@heroicons/react/24/outline'
 import LoadingSpinner from '@/components/ui/LoadingSpinner'
 import ImageModal from '@/components/ImageModal'
-import { childrenAPI, classesAPI } from '@/services/api'
+import { useChildPages } from '@/hooks/useChildPages'
+import ChildPagination from '@/components/ui/ChildPagination'
+import { childrenAPI } from '@/services/api'
 
 interface Child {
   _id: string
@@ -50,22 +52,27 @@ interface Child {
   }
 }
 
-interface Class {
-  _id: string
-  name: string
-  description?: string
-}
-
 export default function ChildrenPage() {
   const { user, isAuthenticated, isLoading } = useAuth()
   const router = useRouter()
   
-  const [children, setChildren] = useState<Child[]>([])
-  const [classes, setClasses] = useState<Class[]>([])
-  const [loading, setLoading] = useState(true)
   const [searchTerm, setSearchTerm] = useState('')
   const [classFilter, setClassFilter] = useState('all') // فلتر الفصول الجديد
-  const [viewMode, setViewMode] = useState<'list' | 'grouped'>('grouped') // نوع العرض
+  const [searchView, setSearchView] = useState<'list' | 'grouped'>('list')
+  const [normalView, setNormalView] = useState<'list' | 'grouped'>('grouped') // نوع العرض
+  const viewMode = searchTerm.trim() ? searchView : normalView
+  const setViewMode = searchTerm.trim() ? setSearchView : setNormalView
+  const [expanded, setExpanded] = useState('')
+  const leader = user?.role === 'admin' || user?.role === 'serviceLeader'
+  const grouped = leader && viewMode === 'grouped'
+  const selectedClass = classFilter === 'all' ? '' : classFilter
+  const openClass = selectedClass || expanded
+  const { children, groups, refresh, loading, error, pagination } = useChildPages(
+    searchTerm, grouped ? openClass : selectedClass, true, !grouped || !!openClass
+  )
+  const classes = groups.filter(group => !leader || !/تجريبي|اختبار|experimental|test/i.test(group.name))
+  const groupedChildren = classes.filter(group => (!selectedClass || group._id === selectedClass) && (!searchTerm.trim() || group.count > 0))
+  const total = groups.reduce((sum, group) => sum + (!selectedClass || selectedClass === group._id ? group.count : 0), 0)
   const [showAddModal, setShowAddModal] = useState(false)
   const [showEditModal, setShowEditModal] = useState(false)
   const [selectedChild, setSelectedChild] = useState<Child | null>(null)
@@ -98,91 +105,10 @@ export default function ChildrenPage() {
       return
     }
     
-    // التحقق من الصلاحيات
-    if (isAuthenticated && user) {
-      // تعيين نوع العرض حسب دور المستخدم
-      if (user.role === 'admin' || user.role === 'serviceLeader') {
-        setViewMode('grouped') // العرض المجمع كافتراضي لأمين الخدمة
-      }
-      
-      // الإداري وأمين الخدمة يمكنهم رؤية جميع الأطفال
-      // مدرس الفصل يمكنه رؤية أطفال فصله فقط
-      // الخادم يمكنه رؤية أطفال فصله فقط
-      if (user.role === 'admin' || user.role === 'serviceLeader' || 
-          user.role === 'classTeacher' || user.role === 'servant') {
-        loadData()
-      } else {
-        toast.error('ليس لديك صلاحية للوصول لهذه الصفحة')
-        router.push('/dashboard')
-      }
+    if (isAuthenticated && user && !['admin', 'serviceLeader', 'classTeacher', 'servant'].includes(user.role)) {
+      router.push('/dashboard')
     }
   }, [isAuthenticated, isLoading, user, router])
-
-  const loadData = async () => {
-    setLoading(true)
-    try {
-      // أولاً: تحميل الأطفال بناءً على دور المستخدم
-      let childrenResponse
-      if (user?.role === 'admin' || user?.role === 'serviceLeader') {
-        // الإداري وأمين الخدمة يرون جميع الأطفال
-        childrenResponse = await childrenAPI.getAllChildren()
-      } else if ((user?.role === 'classTeacher' || user?.role === 'servant') && user?.assignedClass) {
-        // مدرس الفصل والخادم يرون أطفال فصلهم فقط
-        childrenResponse = await childrenAPI.getByClass(user.assignedClass._id)
-      } else {
-        childrenResponse = { success: true, data: [] }
-      }
-
-      let loadedChildren: Child[] = []
-      if (childrenResponse.success) {
-        loadedChildren = childrenResponse.data || []
-        setChildren(loadedChildren)
-      } else {
-        toast.error('فشل في تحميل بيانات الأطفال')
-        setChildren([])
-      }
-
-      // ثانياً: استخراج الفصول من الأطفال الموجودين فعلاً
-      let availableClasses: Class[] = []
-      if (user?.role === 'admin' || user?.role === 'serviceLeader') {
-        // للإداري وأمين الخدمة: جلب جميع الفصول أولاً
-        const allClassesResponse = await classesAPI.getAllClasses()
-        if (allClassesResponse.success && allClassesResponse.data) {
-          const allClasses = allClassesResponse.data.filter((cls: any) => {
-            const name = cls.name.toLowerCase()
-            return !name.includes('تجريبي') && 
-                   !name.includes('اختبار') && 
-                   !name.includes('test') && 
-                   !name.includes('experimental')
-          })
-          
-          // للإداري وأمين الخدمة: عرض جميع الفصول (حتى الفاضية) لإمكانية إضافة أطفال جدد
-          availableClasses = allClasses
-        }
-      } else if ((user?.role === 'classTeacher' || user?.role === 'servant') && user?.assignedClass) {
-        // مدرس الفصل والخادم يرون فصلهم فقط إذا كان به أطفال
-        const hasChildren = loadedChildren.some(child => {
-          const childClassId = child.classId || child.class?._id
-          return childClassId === user.assignedClass!._id
-        })
-        availableClasses = hasChildren ? [user.assignedClass] : []
-      }
-
-      setClasses(availableClasses)
-      
-      // إعادة تعيين فلتر الفصل إذا لم يعد موجوداً في القائمة الجديدة
-      if (classFilter !== 'all' && !availableClasses.some(cls => cls._id === classFilter)) {
-        setClassFilter('all')
-        console.log('Reset class filter because selected class no longer available')
-      }
-
-    } catch (error) {
-      console.error('Error loading data:', error)
-      toast.error('حدث خطأ في تحميل البيانات')
-    } finally {
-      setLoading(false)
-    }
-  }
 
   // Handle file selection (from gallery)
   const handleFileSelect = useCallback((e: React.ChangeEvent<HTMLInputElement>) => {
@@ -310,7 +236,8 @@ export default function ChildrenPage() {
       if (response.success) {
         toast.success(selectedChild ? 'تم تحديث بيانات الطفل بنجاح' : 'تم إضافة الطفل بنجاح')
         resetForm()
-        loadData()
+        const saved = response.data
+        await refresh(selectedChild && saved ? { ...saved, classId: saved.class?._id || finalClassId } : undefined)
       } else {
         // عرض رسالة خطأ مفصلة إذا كانت متوفرة
         const errorMessage = (response as any).details
@@ -346,7 +273,7 @@ export default function ChildrenPage() {
       
       if (response.success) {
         toast.success(`تم حذف الطفل "${childToDelete.name}" بنجاح`)
-        loadData()
+        await refresh()
       } else {
         toast.error(response.error || 'فشل في حذف الطفل')
       }
@@ -405,60 +332,7 @@ export default function ChildrenPage() {
     setShowEditModal(true)
   }
 
-  // Filter children based on search and class filter
-  const filteredChildren = children.filter(child => {
-    const matchesSearch = child.name.toLowerCase().includes(searchTerm.toLowerCase())
-    
-    // Prioritize class._id over classId to avoid toObject() issues
-    const childClassId = child.class?._id || child.classId
-    const matchesClass = classFilter === 'all' || childClassId?.toString() === classFilter
-    
-    return matchesSearch && matchesClass
-  })
-
-  // Add class names to children
-  const enrichedChildren = filteredChildren.map(child => {
-    // Don't use spread operator - just add className property to avoid mongoose issues
-    child.className = child.class?.name || child.className || 'غير محدد'
-    return child
-  })
-
-  // Group children by class for grouped view
-  const groupedChildren = classes.map(classItem => {
-    const classChildren = enrichedChildren.filter(child => {
-      // Prioritize class._id over classId to avoid toObject() issues
-      const childClassId = child.class?._id || child.classId
-      return childClassId?.toString() === classItem._id.toString()
-    })
-    return {
-      class: classItem,
-      children: classChildren,
-      count: classChildren.length
-    }
-  }).filter(group => {
-    // للإداري وأمين الخدمة: عرض كل الفصول حتى الفاضية
-    if (user?.role === 'admin' || user?.role === 'serviceLeader') {
-      return true
-    }
-    // لباقي المستخدمين: عرض الفصول التي بها أطفال فقط
-    return group.count > 0
-  })
-
-  // Children without class
-  const childrenWithoutClass = enrichedChildren.filter(child => {
-    // Prioritize class._id over classId to avoid toObject() issues
-    const childClassId = child.class?._id || child.classId
-    return !childClassId || childClassId?.toString() === 'undefined'
-  })
-  if (childrenWithoutClass.length > 0) {
-    groupedChildren.push({
-      class: { _id: 'no-class', name: 'بدون فصل', description: 'أطفال غير مخصصين لفصل' },
-      children: childrenWithoutClass,
-      count: childrenWithoutClass.length
-    })
-  }
-
-  if (isLoading || loading) {
+  if (isLoading) {
     return (
       <div className="min-h-screen flex items-center justify-center">
         <div className="text-center">
@@ -515,8 +389,13 @@ export default function ChildrenPage() {
               <input
                 type="text"
                 placeholder="البحث بالاسم..."
+                maxLength={100}
                 value={searchTerm}
-                onChange={(e) => setSearchTerm(e.target.value)}
+                onChange={(e) => {
+                  const value = e.target.value
+                  if (!value.trim()) setSearchView('list')
+                  setSearchTerm(value)
+                }}
                 className="w-full pl-3 pr-10 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
               />
             </div>
@@ -529,7 +408,7 @@ export default function ChildrenPage() {
                 </label>
                 <select
                   value={classFilter}
-                  onChange={(e) => setClassFilter(e.target.value)}
+                  onChange={(e) => { setClassFilter(e.target.value); setExpanded('') }}
                   className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
                   aria-label="فلتر حسب الفصل"
                 >
@@ -580,23 +459,19 @@ export default function ChildrenPage() {
 
             <div className="flex items-center text-sm text-gray-600">
               <UserGroupIcon className="w-5 h-5 ml-2" />
-              إجمالي الأطفال: {enrichedChildren.length}
-              {classFilter !== 'all' && (
-                <span className="mr-2 text-blue-600">
-                  (مفلتر: {filteredChildren.length})
-                </span>
-              )}
+              {searchTerm.trim() ? 'نتائج البحث' : 'إجمالي الأطفال'}: {loading ? '…' : total}
             </div>
           </div>
         </div>
 
         {/* Children Display */}
-        {(user?.role === 'admin' || user?.role === 'serviceLeader') ? (
+        {error ? <p role="alert" className="text-red-600 text-center">تعذر تحميل الأطفال. <button onClick={() => refresh()}>إعادة المحاولة</button></p>
+          : loading && !grouped ? <LoadingSpinner /> : leader ? (
           // عرض للإداري وأمين الخدمة مع إمكانية التبديل بين الأنماط
-          viewMode === 'grouped' ? (
+          grouped ? (
             // العرض المجمع حسب الفصول
             <div className="space-y-6">
-              {groupedChildren.length === 0 ? (
+              {loading && !groups.length ? <LoadingSpinner /> : groupedChildren.length === 0 ? (
                 <div className="bg-white rounded-lg shadow p-8 text-center">
                   <UserGroupIcon className="w-16 h-16 text-gray-400 mx-auto mb-4" />
                   <p className="text-gray-500 font-medium">لا توجد أطفال مسجلين</p>
@@ -604,31 +479,36 @@ export default function ChildrenPage() {
                 </div>
               ) : (
                 groupedChildren.map((group) => (
-                  <div key={group.class._id} className="bg-white rounded-lg shadow overflow-hidden">
+                  <div key={group._id} className="bg-white rounded-lg shadow overflow-hidden">
                     {/* Class Header */}
-                    <div className="bg-gradient-to-r from-blue-600 to-blue-700 text-white px-6 py-4">
+                    <button type="button" aria-expanded={openClass === group._id}
+                      onClick={() => {
+                        setClassFilter('all')
+                        setExpanded(openClass === group._id ? '' : group._id)
+                      }}
+                      className="w-full text-right bg-gradient-to-r from-blue-600 to-blue-700 text-white px-6 py-4">
                       <div className="flex items-center justify-between">
                         <div className="flex items-center">
                           <UserGroupIcon className="w-6 h-6 ml-3" />
                           <div>
-                            <h3 className="text-lg font-semibold">{group.class.name}</h3>
-                            {group.class.description && (
-                              <p className="text-blue-100 text-sm">{group.class.description}</p>
+                            <h3 className="text-lg font-semibold">{group.name}</h3>
+                            {group.description && (
+                              <p className="text-blue-100 text-sm">{group.description}</p>
                             )}
                           </div>
                         </div>
                         <div className="text-left">
                           <span className="bg-blue-500 bg-opacity-50 px-3 py-1 rounded-full text-sm font-medium">
-                            {group.count} طفل
+                            {group.count} طفل {openClass === group._id ? "▴" : "▾"}
                           </span>
                         </div>
                       </div>
-                    </div>
+                    </button>
 
-                    {/* Children Grid */}
-                    <div className="p-6">
+                    {openClass === group._id && <div className="p-6">
+                      {loading ? <LoadingSpinner /> : !children.length ? <p>لا يوجد أطفال في هذا الفصل</p> :
                       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-                        {group.children.map((child) => (
+                        {children.map((child) => (
                           <div key={child._id} className="border border-gray-200 rounded-lg p-4 hover:shadow-md transition-shadow">
                             <div className="flex items-start gap-3 mb-3">
                               {/* Thumbnail */}
@@ -694,8 +574,9 @@ export default function ChildrenPage() {
                             </div>
                           </div>
                         ))}
-                      </div>
-                    </div>
+                      </div>}
+                      {!loading && <ChildPagination {...pagination} />}
+                    </div>}
                   </div>
                 ))
               )}
@@ -715,7 +596,7 @@ export default function ChildrenPage() {
                     </tr>
                   </thead>
                   <tbody className="bg-white divide-y divide-gray-200">
-                    {enrichedChildren.length === 0 ? (
+                    {children.length === 0 ? (
                       <tr>
                         <td colSpan={5} className="px-6 py-8 whitespace-nowrap text-center text-gray-500">
                           <UserGroupIcon className="w-12 h-12 text-gray-400 mx-auto mb-2" />
@@ -724,7 +605,7 @@ export default function ChildrenPage() {
                         </td>
                       </tr>
                     ) : (
-                      enrichedChildren.map((child) => (
+                      children.map((child) => (
                         <tr key={child._id} className="hover:bg-gray-50">
                           <td className="px-6 py-4 whitespace-nowrap">
                             <div className="flex items-center gap-3">
@@ -808,7 +689,7 @@ export default function ChildrenPage() {
                   </tr>
                 </thead>
                 <tbody className="bg-white divide-y divide-gray-200">
-                  {enrichedChildren.length === 0 ? (
+                  {children.length === 0 ? (
                     <tr>
                       <td colSpan={4} className="px-6 py-8 whitespace-nowrap text-center text-gray-500">
                         <UserGroupIcon className="w-12 h-12 text-gray-400 mx-auto mb-2" />
@@ -817,7 +698,7 @@ export default function ChildrenPage() {
                       </td>
                     </tr>
                   ) : (
-                    enrichedChildren.map((child) => (
+                    children.map((child) => (
                       <tr key={child._id} className="hover:bg-gray-50">
                         <td className="px-6 py-4 whitespace-nowrap">
                           <div className="flex items-center gap-3">
@@ -884,11 +765,12 @@ export default function ChildrenPage() {
             </div>
           </div>
         )}
+        {!grouped && !loading && !error && <ChildPagination {...pagination} />}
       </main>
 
       {/* Add/Edit Modal */}
       {(showAddModal || showEditModal) && (
-        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
+        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-[60] p-4">
           <div className="bg-white rounded-lg shadow-lg w-full max-w-2xl max-h-screen overflow-y-auto">
             <div className="p-6">
               <div className="flex justify-between items-center mb-6">

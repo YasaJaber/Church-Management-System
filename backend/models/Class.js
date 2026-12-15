@@ -56,4 +56,6 @@ classSchema.virtual("childrenCount", {
   count: true,
 });
 
+require('../utils/readCache').invalidateOnWrite(classSchema, "children", "stats", "classes");
+
 module.exports = mongoose.model("Class", classSchema);

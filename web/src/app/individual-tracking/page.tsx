@@ -24,7 +24,9 @@ import {
 } from '@heroicons/react/24/outline'
 import LoadingSpinner from '@/components/ui/LoadingSpinner'
 import ImageModal from '@/components/ImageModal'
-import { childrenAPI, statisticsAPI } from '@/services/api'
+import { useChildPages } from '@/hooks/useChildPages'
+import ChildPagination from '@/components/ui/ChildPagination'
+import { statisticsAPI } from '@/services/api'
 import styles from './page.module.css'
 
 interface Child {
@@ -80,9 +82,9 @@ export default function IndividualTrackingPage() {
   const { user, isAuthenticated, isLoading } = useAuth()
   const router = useRouter()
   
-  const [children, setChildren] = useState<Child[]>([])
-  const [loading, setLoading] = useState(true)
   const [searchTerm, setSearchTerm] = useState('')
+  const allowed = user?.role === 'serviceLeader' || user?.role === 'classTeacher'
+  const { children: filteredChildren, groups, loading, error, refresh, pagination } = useChildPages(searchTerm, '', allowed)
   const [selectedChild, setSelectedChild] = useState<Child | null>(null)
   const [childStats, setChildStats] = useState<ChildStatistics | null>(null)
   const [statsLoading, setStatsLoading] = useState(false)
@@ -108,42 +110,12 @@ export default function IndividualTrackingPage() {
     
     // التحقق من الصلاحيات - فقط أمين الخدمة ومدرس الفصل
     if (isAuthenticated && user) {
-      if (user.role === 'serviceLeader' || user.role === 'classTeacher') {
-        loadChildren()
-      } else {
+      if (!allowed) {
         toast.error('ليس لديك صلاحية للوصول لهذه الصفحة')
         router.push('/dashboard')
       }
     }
-  }, [isAuthenticated, isLoading, user, router])
-
-  const loadChildren = async () => {
-    setLoading(true)
-    try {
-      let childrenResponse
-      
-      if (user?.role === 'serviceLeader') {
-        // أمين الخدمة يرى جميع الأطفال
-        childrenResponse = await childrenAPI.getAllChildren()
-      } else if (user?.role === 'classTeacher' && user?.assignedClass) {
-        // مدرس الفصل يرى أطفال فصله فقط
-        childrenResponse = await childrenAPI.getByClass(user.assignedClass._id)
-      } else {
-        childrenResponse = { success: true, data: [] }
-      }
-
-      if (childrenResponse.success) {
-        setChildren(childrenResponse.data || [])
-      } else {
-        toast.error('فشل في تحميل بيانات الأطفال')
-      }
-    } catch (error) {
-      console.error('Error loading children:', error)
-      toast.error('حدث خطأ في تحميل البيانات')
-    } finally {
-      setLoading(false)
-    }
-  }
+  }, [isAuthenticated, isLoading, user, router, allowed])
 
   const loadChildStatistics = async (child: Child) => {
     setStatsLoading(true)
@@ -249,12 +221,7 @@ export default function IndividualTrackingPage() {
     }))
   }
 
-  // Filter children based on search
-  const filteredChildren = children.filter(child => 
-    child.name.toLowerCase().includes(searchTerm.toLowerCase())
-  )
-
-  if (isLoading || loading) {
+  if (isLoading) {
     return (
       <div className="min-h-screen flex items-center justify-center">
         <div className="text-center">
@@ -288,7 +255,7 @@ export default function IndividualTrackingPage() {
             <div className="flex items-center space-x-2 space-x-reverse">
               <ChartBarIcon className="w-5 h-5 sm:w-6 sm:h-6 text-blue-600 ml-1 sm:ml-2" />
               <span className="text-sm text-gray-600 whitespace-nowrap">
-                {filteredChildren.length} طفل
+                {loading ? '…' : groups.reduce((n, group) => n + group.count, 0)} طفل
               </span>
             </div>
           </div>
@@ -305,6 +272,7 @@ export default function IndividualTrackingPage() {
               <input
                 type="text"
                 placeholder="البحث عن طفل..."
+                maxLength={100}
                 value={searchTerm}
                 onChange={(e) => setSearchTerm(e.target.value)}
                 className="w-full pl-3 pr-10 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
@@ -315,7 +283,8 @@ export default function IndividualTrackingPage() {
 
         {/* Children Grid */}
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
-          {filteredChildren.length === 0 ? (
+          {error ? <p role="alert">تعذر تحميل الأطفال. <button onClick={() => refresh()}>إعادة المحاولة</button></p>
+            : loading ? <LoadingSpinner /> : filteredChildren.length === 0 ? (
             <div className="col-span-full text-center py-12">
               <p className="text-gray-500 text-lg">لا توجد أطفال متاحين</p>
             </div>
@@ -378,6 +347,7 @@ export default function IndividualTrackingPage() {
             ))
           )}
         </div>
+        {!loading && !error && <ChildPagination {...pagination} />}
       </main>
 
       {/* Statistics Modal */}

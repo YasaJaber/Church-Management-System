@@ -238,8 +238,7 @@ export default function AttendancePage() {
         throw new Error(response.error || 'فشل في تسجيل الحضور')
       }
 
-      // Refresh data to ensure consistency
-      loadAttendanceData()
+
     } catch (error: any) {
       console.error('Error saving attendance:', error)
 
@@ -276,8 +275,7 @@ export default function AttendancePage() {
         throw new Error(response.error || 'فشل في مسح تسجيل الحضور')
       }
 
-      // Refresh data to ensure consistency
-      loadAttendanceData()
+
     } catch (error: any) {
       console.error('Error deleting attendance:', error)
 

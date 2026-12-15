@@ -17,7 +17,7 @@ const errorHandler = (err, req, res, next) => {
   logger.error('خطأ حدث في التطبيق', {
     error: err.message,
     stack: process.env.NODE_ENV === 'development' ? err.stack : undefined,
-    url: req.originalUrl,
+    url: req.originalUrl.split('?')[0],
     method: req.method,
     ip: req.ip,
     user: req.user?.username,

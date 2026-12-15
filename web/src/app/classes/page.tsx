@@ -9,7 +9,9 @@ import { useState, useEffect } from 'react'
 import { useAuth } from '@/context/AuthContextSimple'
 import { useRouter } from 'next/navigation'
 import { toast } from 'react-hot-toast'
-import { classesAPI, childrenAPI } from '@/services/api'
+import { useChildPages } from '@/hooks/useChildPages'
+import ChildPagination from '@/components/ui/ChildPagination'
+import { classesAPI } from '@/services/api'
 import PageBackButton from '@/components/ui/PageBackButton'
 
 interface Class {
@@ -21,22 +23,17 @@ interface Class {
   createdAt: string
 }
 
-interface Child {
-  _id: string
-  name: string
-  class: string
-}
-
 export default function ClassesPage() {
   const { user, isAuthenticated, isLoading } = useAuth()
   const router = useRouter()
   
   const [classes, setClasses] = useState<Class[]>([])
-  const [children, setChildren] = useState<Child[]>([])
+
   const [loading, setLoading] = useState(true)
   const [showAddModal, setShowAddModal] = useState(false)
   const [editingClass, setEditingClass] = useState<Class | null>(null)
   const [selectedClass, setSelectedClass] = useState<Class | null>(null)
+  const { children, groups, loading: loadingChildren, error, pagination } = useChildPages('', selectedClass?._id, !!selectedClass)
   const [formData, setFormData] = useState({
     name: '',
     grade: '',
@@ -92,17 +89,6 @@ export default function ClassesPage() {
     }
   }
 
-  const fetchClassChildren = async (classId: string) => {
-    try {
-      const response = await childrenAPI.getByClass(classId)
-      if (response.success && response.data) {
-        setChildren(response.data)
-      }
-    } catch (error) {
-      console.error('Error fetching class children:', error)
-    }
-  }
-
   const handleAddClass = async (e: React.FormEvent) => {
     e.preventDefault()
     try {
@@ -152,7 +138,7 @@ export default function ClassesPage() {
         fetchClasses()
         if (selectedClass && selectedClass._id === id) {
           setSelectedClass(null)
-          setChildren([])
+
         }
       }
     } catch (error) {
@@ -172,7 +158,7 @@ export default function ClassesPage() {
 
   const viewClassDetails = (classItem: Class) => {
     setSelectedClass(classItem)
-    fetchClassChildren(classItem._id)
+
   }
 
   const filteredClasses = classes.filter(classItem =>
@@ -322,10 +308,10 @@ export default function ClassesPage() {
 
               <div>
                 <h3 className="text-md font-medium text-gray-900 mb-2">
-                  الأطفال المسجلين ({children.length})
+                  الأطفال المسجلين ({groups.find(g => g._id === selectedClass._id)?.count ?? '…'})
                 </h3>
                 <div className="max-h-64 overflow-y-auto">
-                  {children.length > 0 ? (
+                  {error ? <p>تعذر تحميل الأطفال</p> : loadingChildren ? <p>جارٍ التحميل…</p> : children.length > 0 ? (
                     <ul className="divide-y divide-gray-200">
                       {children.map((child) => (
                         <li key={child._id} className="py-2">
@@ -337,6 +323,7 @@ export default function ClassesPage() {
                     <p className="text-gray-500 text-center py-4">لا توجد أطفال مسجلين في هذا الفصل</p>
                   )}
                 </div>
+                {!loadingChildren && !error && <ChildPagination {...pagination} />}
               </div>
             </div>
           ) : (

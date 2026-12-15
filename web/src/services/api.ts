@@ -747,17 +747,9 @@ export const statisticsAPI = {
 
   getChildStatistics: async (childId: string) => {
     try {
-      const cacheKey = `child-${childId}`
-      if (statisticsCache[cacheKey]) {
-        logger.debug('Returning cached child statistics')
-        return statisticsCache[cacheKey]
-      }
-
       logger.debug('Fetching individual child statistics for:', childId)
       const response = await api.get(`/children/statistics/individual/${childId}`)
       logger.debug('Child statistics fetched successfully')
-      
-      statisticsCache[cacheKey] = response.data
       return response.data
     } catch (error: any) {
       logger.error('Error fetching child statistics:', error)

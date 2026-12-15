@@ -9,145 +9,25 @@ const { logAudit } = require("../utils/auditLogger");
 
 const router = express.Router();
 
-// @route   GET /api/attendance/children-with-status
-// @desc    Get children with attendance status for a specific date (for attendance form)
-// @access  Protected
-router.get("/children-with-status", authMiddleware, attendanceValidation.query, async (req, res) => {
-  try {
-    console.log(
-      "🚀🚀🚀 CHILDREN-WITH-STATUS API CALLED - TOP OF FUNCTION 🚀🚀🚀"
-    );
-    const { date, classId } = req.query;
+const { saveBatch } = require('../utils/batchAttendance');
+const { classScope, childFilter, validDate, isLeader } = require('../utils/childQueries');
+const { asyncHandler } = require('../middleware/errorHandler');
 
-    console.log("\n" + "=".repeat(50));
-    console.log("🔍 GET /children-with-status API CALLED");
-    console.log("📅 Date:", date);
-    console.log("🏫 ClassId:", classId);
-    console.log("👤 User:", req.user?.username || "UNKNOWN");
-    console.log("🔐 Role:", req.user?.role || "UNKNOWN");
-    console.log("=".repeat(50));
-
-    // Apply role-based filtering for class
-    let targetClassId = classId;
-    if (
-      (req.user.role === "servant" || req.user.role === "classTeacher") &&
-      req.user.assignedClass
-    ) {
-      // Servants and classTeachers can only see their assigned class
-      targetClassId = req.user.assignedClass._id.toString();
-      console.log(
-        "👤 Servant/ClassTeacher access - forced classId:",
-        targetClassId
-      );
-    } else if (
-      req.user.role !== "admin" &&
-      req.user.role !== "serviceLeader" &&
-      !req.user.assignedClass
-    ) {
-      console.log(
-        "❌ Access denied for non-admin/non-serviceLeader without class"
-      );
-      return res.status(403).json({
-        success: false,
-        error: "Access denied",
-      });
-    }
-
-    // Get children in the specified class (or all if admin)
-    let childQuery = { isActive: true };
-    if (targetClassId) {
-      childQuery.class = targetClassId;
-    }
-
-    const children = await Child.find(childQuery)
-      .populate("class")
-      .sort({ name: 1 });
-    console.log("👥 Found", children.length, "active children");
-
-    // Get attendance records for the specified date
-    let attendanceRecords = [];
-    if (date) {
-      const childIds = children.map((child) => child._id);
-      attendanceRecords = await Attendance.find({
-        date: date,
-        type: "child",
-        person: { $in: childIds },
-      });
-      console.log(
-        "📊 Found",
-        attendanceRecords.length,
-        "attendance records for date:",
-        date
-      );
-    }
-
-    // Create attendance map for quick lookup
-    const attendanceMap = {};
-    attendanceRecords.forEach((record) => {
-      attendanceMap[record.person.toString()] = {
-        status: record.status,
-        notes: record.notes,
-        _id: record._id,
-      };
-    });
-
-    console.log("📊 Attendance map keys:", Object.keys(attendanceMap));
-    console.log(
-      "📊 Sample attendance map entry:",
-      Object.values(attendanceMap)[0]
-    );
-
-    // Transform data to include attendance status
-    const childrenWithStatus = children.map((child) => ({
-      _id: child._id,
-      name: child.name,
-      phone: child.phone,
-      parentName: child.parentName,
-      stage: child.stage,
-      grade: child.grade,
-      class: child.class,
-      className: child.class?.name || "غير محدد",
-      notes: child.notes,
-      isActive: child.isActive,
-      // Include image fields for display
-      image: child.image || null,
-      thumbnail: child.thumbnail || null,
-      optimizedImage: child.optimizedImage || null,
-      // **FIXED**: Attendance status for the specified date - null means NO RECORD
-      attendance: attendanceMap[child._id.toString()] || null, // MUST return null, not object
-    }));
-
-    console.log("✅ Sample child data being returned:");
-    console.log(
-      "First child attendance value:",
-      childrenWithStatus[0]?.attendance
-    );
-    console.log("Is null?", childrenWithStatus[0]?.attendance === null);
-    console.log("Attendance map size:", Object.keys(attendanceMap).length);
-    console.log(
-      "✅ Returning",
-      childrenWithStatus.length,
-      "children with attendance status"
-    );
-
-    const responseData = {
-      success: true,
-      data: childrenWithStatus,
-    };
-
-    console.log(
-      "✅ FINAL RESPONSE - first child attendance:",
-      responseData.data[0]?.attendance
-    );
-    res.json(responseData);
-  } catch (error) {
-    console.error("❌ Error in children-with-status:", error);
-    res.status(500).json({
-      success: false,
-      error: "Server error",
-    });
-  }
-});
+router.get('/children-with-status', authMiddleware, attendanceValidation.query, asyncHandler(async (req, res) => {
+  const { date, classId } = req.query;
+  const scope = classScope(req.user, classId);
+  const children = await Child.find(childFilter(scope))
+    .select('name class image').populate('class', 'name').sort({ name: 1, _id: 1 }).lean();
+  const records = date && children.length ? await Attendance.find({
+    type: 'child', date, person: { $in: children.map(c => c._id) },
+  }).select('person status notes').lean() : [];
+  const byChild = new Map(records.map(({ person, ...record }) => [String(person), record]));
+  res.json({ success: true, data: children.map(child => ({
+    ...child, className: child.class?.name || 'غير محدد',
+    thumbnail: Child.thumbnail(child.image),
+    attendance: byChild.get(String(child._id)) || null,
+  })) });
+}));
 
 // @route   GET /api/attendance/children
 // @desc    Get children attendance by date and class (role-based access)
@@ -268,185 +148,34 @@ router.post("/", authMiddleware, attendanceValidation.mark, async (req, res) => 
   try {
     const { childId, date, status, notes } = req.body;
 
-    console.log("📨 POST /attendance called");
-    console.log("📄 Request body:", req.body);
-    console.log("🔍 Extracted values:");
-    console.log("   childId:", childId);
-    console.log("   date:", date);
-    console.log("   status:", status);
-    console.log("   notes:", notes);
-
-    if (!childId || !date || !status) {
-      console.log("❌ Missing required fields:");
-      console.log("   childId missing:", !childId);
-      console.log("   date missing:", !date);
-      console.log("   status missing:", !status);
-
-      return res.status(400).json({
-        success: false,
-        error: "Child ID, date, and status are required",
-        received: { childId: !!childId, date: !!date, status: !!status },
-      });
+    if (!validDate(date) || !['present', 'absent'].includes(status)) {
+      return res.status(400).json({ success: false, error: 'تاريخ أو حالة غير صحيحة' });
     }
-
-    // Find the child
-    const child = await Child.findById(childId);
-    if (!child) {
-      return res.status(404).json({
-        success: false,
-        error: "Child not found",
-      });
-    }
-
-    // Parse date to string format for consistency with model
-    const attendanceDate = date; // Keep as string to match model schema
-
-    // Check if attendance already exists using both string and range checks
-    const dayStart = new Date(date + "T00:00:00.000Z");
-    const dayEnd = new Date(dayStart);
-    dayEnd.setUTCDate(dayEnd.getUTCDate() + 1);
-
-    let existingRecord = await Attendance.findOne({
-      person: childId,
-      date: date, // First check with exact string match
-      type: "child",
-    });
-
-    // If not found with string, try with date range
-    if (!existingRecord) {
-      existingRecord = await Attendance.findOne({
-        person: childId,
-        date: { $gte: dayStart, $lt: dayEnd },
-        type: "child",
-      });
-    }
-
-    console.log("🔍 Checking for existing attendance record:");
-    console.log("   Child ID:", childId);
-    console.log("   Date (string):", date);
-    console.log(
-      "   Date range:",
-      dayStart.toISOString(),
-      "to",
-      dayEnd.toISOString()
-    );
-    console.log("   Found existing:", existingRecord ? "YES" : "NO");
-
-    let attendanceRecord;
-
-    if (existingRecord) {
-      // Update existing record
-      console.log("🔄 Updating existing attendance record");
-      existingRecord.status = status;
-      existingRecord.notes = notes || "";
-      existingRecord.recordedBy = req.user._id; // Update who modified it
-      attendanceRecord = await existingRecord.save();
-    } else {
-      // Create new record with extra validation
-      console.log("🆕 Creating new attendance record");
-
-      // Final check to prevent race conditions
-      const lastMinuteCheck = await Attendance.findOne({
-        person: childId,
-        date: date,
-        type: "child",
-      });
-
-      if (lastMinuteCheck) {
-        console.log(
-          "⚠️ Race condition detected - record was just created, updating instead"
-        );
-        lastMinuteCheck.status = status;
-        lastMinuteCheck.notes = notes || "";
-        lastMinuteCheck.recordedBy = req.user._id;
-        attendanceRecord = await lastMinuteCheck.save();
-      } else {
-        attendanceRecord = new Attendance({
-          type: "child",
-          person: childId,
-          personModel: "Child",
-          date: date, // Store as string to match model
-          status: status,
-          notes: notes || "",
-          recordedBy: req.user._id, // The user who is recording attendance
-          class: child.class, // Add class for better tracking
-        });
-
-        try {
-          await attendanceRecord.save();
-          console.log("✅ New attendance record created successfully");
-        } catch (saveError) {
-          // Check if it's a duplicate key error
-          if (saveError.code === 11000) {
-            console.log(
-              "🔄 Duplicate key error - finding and updating existing record"
-            );
-            const duplicateRecord = await Attendance.findOne({
-              person: childId,
-              date: date,
-              type: "child",
-            });
-
-            if (duplicateRecord) {
-              duplicateRecord.status = status;
-              duplicateRecord.notes = notes || "";
-              duplicateRecord.recordedBy = req.user._id;
-              attendanceRecord = await duplicateRecord.save();
-            } else {
-              throw saveError; // Re-throw if we can't find the duplicate
-            }
-          } else {
-            throw saveError; // Re-throw other errors
-          }
-        }
-      }
-    }
-
-    // Populate the response with all necessary details
-    await attendanceRecord.populate([
-      {
-        path: "person",
-        model: "Child",
-        populate: {
-          path: "class",
-          model: "Class",
-        },
-      },
-      {
-        path: "recordedBy",
-        model: "User",
-        select: "name", // Select only the name of the user
-      },
-    ]);
-
-    // Transform to match frontend expectations
-    const responseData = {
-      _id: attendanceRecord._id,
-      child: attendanceRecord.person, // This is now populated with child and class details
-      date:
-        typeof attendanceRecord.date === "string"
-          ? attendanceRecord.date
-          : attendanceRecord.date.toISOString().split("T")[0],
-      status: attendanceRecord.status,
-      notes: attendanceRecord.notes,
-      recordedBy: attendanceRecord.recordedBy, // Include who recorded it
+    if (!isLeader(req.user) && !req.user.assignedClass?._id) return res.sendStatus(403);
+    const child = await Child.findOne({ _id: childId, ...childFilter(classScope(req.user)) })
+      .populate('class', 'name').lean();
+    if (!child?.class) return res.status(404).json({ success: false, error: 'الطفل غير متاح' });
+    const key = { person: child._id, date, type: 'child' };
+    const update = {
+      $set: { status, notes: notes || '', recordedBy: req.user._id },
+      $setOnInsert: { personModel: 'Child', class: child.class._id },
     };
-
-    // Log attendance for debugging
-    console.log(`📝 Attendance recorded:`);
-    console.log(`   Child: ${attendanceRecord.person.name}`);
-    console.log(`   Status: ${attendanceRecord.status}`);
-    console.log(
-      `   Date: ${
-        typeof attendanceRecord.date === "string"
-          ? attendanceRecord.date
-          : attendanceRecord.date.toISOString().split("T")[0]
-      }`
-    );
-    console.log(`   Recorded by: ${req.user.name} (${req.user._id})`);
-    console.log(
-      `   Class: ${attendanceRecord.person.class?.name || "Unknown"}`
-    );
+    const write = upsert => Attendance.findOneAndUpdate(key, update, {
+      upsert, new: true, includeResultMetadata: true, runValidators: true,
+    });
+    let result;
+    try {
+      result = await write(true);
+    } catch (error) {
+      if (error.code !== 11000) throw error;
+      result = await write(false);
+    }
+    const existingRecord = result.lastErrorObject.updatedExisting;
+    const attendanceRecord = result.value;
+    const responseData = {
+      _id: attendanceRecord._id, child, date, status, notes: attendanceRecord.notes,
+      recordedBy: { _id: req.user._id, name: req.user.name },
+    };
 
     // 📋 AUDIT LOG: تسجيل عملية الحضور
     const statusAr = status === "present" ? "حاضر" : status === "absent" ? "غائب" : "متأخر";
@@ -454,12 +183,12 @@ router.post("/", authMiddleware, attendanceValidation.mark, async (req, res) => 
       action: existingRecord ? "update" : "create",
       collection: "attendance",
       documentId: attendanceRecord._id,
-      documentName: `${attendanceRecord.person.name} - ${statusAr}`,
+      documentName: `${child.name} - ${statusAr}`,
       user: req.user,
-      classId: attendanceRecord.person.class?._id,
-      className: attendanceRecord.person.class?.name || "",
+      classId: child.class?._id,
+      className: child.class?.name || "",
       after: {
-        childName: attendanceRecord.person.name,
+        childName: child.name,
         date: date,
         status: statusAr,
         notes: notes || "",
@@ -471,7 +200,7 @@ router.post("/", authMiddleware, attendanceValidation.mark, async (req, res) => 
     if (status === "present" || status === "late") {
       try {
         console.log(
-          `🤝 Checking if child ${attendanceRecord.person.name} needs to be removed from pastoral care...`
+          `🤝 Checking if child ${child.name} needs to be removed from pastoral care...`
         );
 
         const activePastoralCareRecord = await PastoralCare.findOne({
@@ -489,11 +218,11 @@ router.post("/", authMiddleware, attendanceValidation.mark, async (req, res) => 
           await activePastoralCareRecord.save();
 
           console.log(
-            `✅ Child ${attendanceRecord.person.name} automatically removed from pastoral care (attended on ${date})`
+            `✅ Child ${child.name} automatically removed from pastoral care (attended on ${date})`
           );
         } else {
           console.log(
-            `ℹ️ Child ${attendanceRecord.person.name} was not in pastoral care list`
+            `ℹ️ Child ${child.name} was not in pastoral care list`
           );
         }
       } catch (pastoralCareError) {
@@ -545,6 +274,11 @@ router.delete("/:childId/:date", authMiddleware, attendanceValidation.delete, as
       });
     }
 
+    if (!isLeader(req.user)) {
+      if (!req.user.assignedClass?._id || !await Child.exists({ _id: childId, class: req.user.assignedClass._id })) {
+        return res.status(403).json({ success: false, error: 'الطفل خارج الفصل المخصص' });
+      }
+    }
     // Use exact string matching instead of date range
     const deleteQuery = {
       person: childId,
@@ -761,71 +495,13 @@ router.delete("/delete-day", authMiddleware, async (req, res) => {
   }
 });
 
-// @route   POST /api/attendance/mark-all-present
-// @desc    Mark all children in a class as present for a date
-// @access  Public
-router.post("/mark-all-present", async (req, res) => {
-  try {
-    const { classId, date } = req.body;
-
-    if (!classId || !date) {
-      return res.status(400).json({
-        success: false,
-        error: "Class ID and date are required",
-      });
-    }
-
-    // Get all children in the class
-    const classChildren = children.filter(
-      (child) => child.class && child.class._id === classId
-    );
-
-    if (classChildren.length === 0) {
-      return res.status(404).json({
-        success: false,
-        error: "No children found in this class",
-      });
-    }
-
-    // Mark attendance for each child
-    let updatedCount = 0;
-    classChildren.forEach((child) => {
-      const existingIndex = attendanceRecords.findIndex(
-        (record) => record.child._id === child._id && record.date === date
-      );
-
-      const attendanceRecord = {
-        _id:
-          existingIndex >= 0
-            ? attendanceRecords[existingIndex]._id
-            : generateId(),
-        child: child,
-        date: date,
-        status: "present",
-        notes: "",
-      };
-
-      if (existingIndex >= 0) {
-        attendanceRecords[existingIndex] = attendanceRecord;
-      } else {
-        attendanceRecords.push(attendanceRecord);
-      }
-      updatedCount++;
-    });
-
-    res.json({
-      success: true,
-      message: `Marked ${updatedCount} children as present`,
-      count: updatedCount,
-    });
-  } catch (error) {
-    console.error(error);
-    res.status(500).json({
-      success: false,
-      error: "Server error",
-    });
-  }
-});
+router.post('/mark-all-present', authMiddleware, asyncHandler(async (req, res) => {
+  const { successful, errors } = await saveBatch(req.user, req.body, true);
+  res.status(errors.length ? 409 : 200).json({
+    success: !errors.length, count: successful.length,
+    ...(errors.length && { error: 'تعذر حفظ بعض السجلات', errors }),
+  });
+}));
 
 // @route   GET /api/attendance/recent-activity
 // @desc    Get recent attendance activity (last 10 records regardless of date)
@@ -955,207 +631,11 @@ router.get("/recent-dates", authMiddleware, async (req, res) => {
 // @route   POST /api/attendance/batch
 // @desc    Mark attendance for multiple children at once
 // @access  Protected
-router.post("/batch", authMiddleware, async (req, res) => {
-  try {
-    const { attendanceData, date } = req.body;
-
-    console.log("\n" + "=".repeat(50));
-    console.log("📦 BATCH ATTENDANCE API CALLED");
-    console.log("📅 Date:", date);
-    console.log("👥 Number of records:", attendanceData?.length || 0);
-    console.log("👤 User:", req.user?.username || "UNKNOWN");
-    console.log("=".repeat(50));
-
-    // Validate input
-    if (
-      !attendanceData ||
-      !Array.isArray(attendanceData) ||
-      attendanceData.length === 0
-    ) {
-      return res.status(400).json({
-        success: false,
-        error: "بيانات الحضور مطلوبة ويجب أن تكون مصفوفة غير فارغة",
-      });
-    }
-
-    if (!date) {
-      return res.status(400).json({
-        success: false,
-        error: "التاريخ مطلوب",
-      });
-    }
-
-    const results = [];
-    const errors = [];
-
-    // Process each attendance record
-    for (let i = 0; i < attendanceData.length; i++) {
-      const { childId, status, notes } = attendanceData[i];
-
-      try {
-        console.log(
-          `📝 Processing child ${i + 1}/${attendanceData.length}: ${childId}`
-        );
-
-        if (!childId || !status) {
-          console.log(`❌ Missing data for record ${i + 1}`);
-          errors.push({
-            index: i,
-            childId,
-            error: "معرف الطفل والحالة مطلوبان",
-          });
-          continue;
-        }
-
-        // Find the child
-        const child = await Child.findById(childId);
-        if (!child) {
-          console.log(`❌ Child not found: ${childId}`);
-          errors.push({
-            index: i,
-            childId,
-            error: "الطفل غير موجود",
-          });
-          continue;
-        }
-
-        // Check for existing record
-        let existingRecord = await Attendance.findOne({
-          person: childId,
-          date: date,
-          type: "child",
-        });
-
-        let attendanceRecord;
-
-        if (existingRecord) {
-          // Update existing record
-          console.log(`🔄 Updating existing record for child: ${child.name}`);
-          existingRecord.status = status;
-          existingRecord.notes = notes || "";
-          existingRecord.recordedBy = req.user._id;
-          attendanceRecord = await existingRecord.save();
-        } else {
-          // Create new record
-          console.log(`🆕 Creating new record for child: ${child.name}`);
-          attendanceRecord = new Attendance({
-            type: "child",
-            person: childId,
-            personModel: "Child",
-            date: date,
-            status: status,
-            notes: notes || "",
-            recordedBy: req.user._id,
-            class: child.class,
-          });
-
-          try {
-            await attendanceRecord.save();
-          } catch (saveError) {
-            // Handle duplicate key error
-            if (saveError.code === 11000) {
-              console.log(
-                `🔄 Duplicate key error for child: ${child.name}, finding existing record`
-              );
-              const duplicateRecord = await Attendance.findOne({
-                person: childId,
-                date: date,
-                type: "child",
-              });
-
-              if (duplicateRecord) {
-                duplicateRecord.status = status;
-                duplicateRecord.notes = notes || "";
-                duplicateRecord.recordedBy = req.user._id;
-                attendanceRecord = await duplicateRecord.save();
-              } else {
-                throw saveError;
-              }
-            } else {
-              throw saveError;
-            }
-          }
-        }
-
-        // ✨ PASTORAL CARE: Automatically remove child from pastoral care if they attended
-        if (status === "present" || status === "late") {
-          try {
-            const activePastoralCareRecord = await PastoralCare.findOne({
-              child: childId,
-              isActive: true,
-            });
-
-            if (activePastoralCareRecord) {
-              activePastoralCareRecord.isActive = false;
-              activePastoralCareRecord.removedBy = req.user._id;
-              activePastoralCareRecord.removedDate = new Date();
-              activePastoralCareRecord.removalReason = "attended";
-              activePastoralCareRecord.notes += `\n\nتم حذفه تلقائياً من قائمة الافتقاد عند الحضور في ${date} بواسطة ${req.user.name}`;
-
-              await activePastoralCareRecord.save();
-              console.log(
-                `✅ Child ${child.name} automatically removed from pastoral care`
-              );
-            }
-          } catch (pastoralCareError) {
-            console.error(
-              `❌ Error updating pastoral care for ${child.name}:`,
-              pastoralCareError
-            );
-          }
-        }
-
-        results.push({
-          childId,
-          childName: child.name,
-          status,
-          action: existingRecord ? "updated" : "created",
-          attendanceId: attendanceRecord._id,
-        });
-
-        console.log(`✅ Successfully processed ${child.name}: ${status}`);
-      } catch (recordError) {
-        console.error(`❌ Error processing record ${i + 1}:`, recordError);
-        errors.push({
-          index: i,
-          childId,
-          error: recordError.message,
-        });
-      }
-    }
-
-    console.log(`📊 Batch processing complete:`);
-    console.log(`   ✅ Successful: ${results.length}`);
-    console.log(`   ❌ Errors: ${errors.length}`);
-
-    // Return results
-    const response = {
-      success: true,
-      message: `تم تسجيل حضور ${results.length} طفل بنجاح`,
-      data: {
-        successful: results,
-        errors: errors,
-        summary: {
-          total: attendanceData.length,
-          successful: results.length,
-          failed: errors.length,
-        },
-      },
-    };
-
-    if (errors.length > 0) {
-      response.message += ` (${errors.length} خطأ)`;
-    }
-
-    res.json(response);
-  } catch (error) {
-    console.error("❌ Error in batch attendance:", error);
-    res.status(500).json({
-      success: false,
-      error: "حدث خطأ في تسجيل الحضور الجماعي: " + error.message,
-    });
-  }
-});
+router.post('/batch', authMiddleware, asyncHandler(async (req, res) => {
+  const { successful, errors } = await saveBatch(req.user, req.body);
+  const summary = { total: req.body.attendanceData.length, successful: successful.length, failed: errors.length };
+  res.json({ success: true, data: { successful, errors, summary } });
+}));
 
 // @route   GET /api/attendance/export/teacher
 // @desc    Export all attendance records for teacher's class (present and absent)

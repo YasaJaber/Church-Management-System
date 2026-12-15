@@ -141,6 +141,9 @@ async function startServer() {
     );
     logger.info("Connected to MongoDB successfully");
 
+    const Child = require('./models/Child');
+    await Child.prepareBirthdays();
+    await Child.prepareSearch();
     const PORT = process.env.PORT || 5000;
 
     app.listen(PORT, () => {

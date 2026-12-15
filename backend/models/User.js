@@ -67,4 +67,6 @@ userSchema.index({ role: 1, isActive: 1 }); // للبحث عن خدام نشطي
 userSchema.index({ assignedClass: 1 }); // للبحث عن خدام فصل معين
 userSchema.index({ isActive: 1, name: 1 }); // للبحث والترتيب بالاسم
 
+require('../utils/readCache').invalidateOnWrite(userSchema, "stats");
+
 module.exports = mongoose.model("User", userSchema);

@@ -696,6 +696,17 @@ web/
 
 ---
 
+### Child lists and attendance reports
+
+Deploy the backend first. On startup it prepares the derived birthday and name search fields for existing records before accepting requests. The search backfill runs in batches of 500 and skips children that already have search keys. Child creation and edits maintain the fields through Mongoose validation. Imports that bypass validation need to maintain these fields too.
+
+- `GET /api/children/directory?q=...` returns classes and matching counts, including empty classes.
+- `GET /api/children/page?classId=...&q=...&limit=30&cursor=...` returns up to 100 children and a `nextCursor`. Start without a cursor and reset it when filters change. The older full-list endpoints remain available for compatibility.
+- `GET /api/statistics/summary?date=YYYY-MM-DD&classId=...` uses current active class membership and returns weekly totals for leaders. The dashboard at `/api/statistics/church` keeps the original class recorded on each attendance entry.
+- The process-local cache holds up to 256 entries. Set `READ_CACHE=off` for multiple backend replicas or when other processes write to the database. Restart after external data changes to clear any cached results.
+
+From `backend`, run `npm test` for integration tests and `npm run bench:children` for query plans and timings at 10,000 and 50,000 synthetic records. Both use temporary local MongoDB instances and download a test binary on first run. The benchmark disables the application cache and measures local reads, excluding network latency to the deployed API.
+
 ## 📝 License
 
 MIT License - Open Source

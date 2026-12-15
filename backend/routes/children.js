@@ -4,16 +4,25 @@ const Child = require("../models/Child");
 const Class = require("../models/Class");
 const Attendance = require("../models/Attendance");
 const { authMiddleware, adminOrServiceLeader } = require("../middleware/auth");
-const { subDays, getDay } = require("date-fns");
+const { subDays } = require("date-fns");
 const { asyncHandler } = require('../middleware/errorHandler');
 const { childValidation } = require('../middleware/validator');
-const { ValidationError, AuthorizationError, NotFoundError } = require('../utils/errors');
+const { AuthorizationError, NotFoundError } = require('../utils/errors');
 const { logAudit, getChanges } = require('../utils/auditLogger');
 const { upload, handleMulterError } = require('../middleware/upload');
 const { uploadToCloudinary, deleteFromCloudinary } = require('../config/cloudinary');
 const logger = require('../utils/logger');
 
 const router = express.Router();
+const { childPage, directory, birthdays, classScope, childFilter } = require('../utils/childQueries');
+
+router.get('/page', authMiddleware, asyncHandler(async (req, res) => {
+  res.json(await childPage(req.user, req.query));
+}));
+
+router.get('/directory', authMiddleware, asyncHandler(async (req, res) => {
+  res.json({ success: true, data: await directory(req.user, req.query.q) });
+}));
 
 // @route   GET /api/children
 // @desc    Get all children (role-based filtering)
@@ -87,106 +96,7 @@ router.get("/class/:classId", authMiddleware, async (req, res) => {
 // @desc    Get children whose birthdays fall in the week leading up to the next Friday
 // @access  Protected
 router.get("/birthdays", authMiddleware, asyncHandler(async (req, res) => {
-  const now = new Date();
-  const currentDayOfWeek = now.getDay(); // 0=Sunday, 5=Friday
-  
-  // حساب يوم الجمعة القادم
-  let daysUntilFriday = (5 - currentDayOfWeek + 7) % 7;
-  if (daysUntilFriday === 0) daysUntilFriday = 7; // لو النهارده جمعه، نأخذ الجمعة الجاية
-  
-  // إذا كان اليوم جمعة، نعرض أعياد ميلاد الأسبوع الحالي (السبت الماضي لحد الجمعة دي)
-  if (currentDayOfWeek === 5) {
-    daysUntilFriday = 0;
-  }
-  
-  const nextFriday = new Date(now);
-  nextFriday.setDate(now.getDate() + daysUntilFriday);
-  nextFriday.setHours(23, 59, 59, 999);
-  
-  // السبت اللي قبل الجمعة دي (بداية الأسبوع)
-  const previousSaturday = new Date(nextFriday);
-  previousSaturday.setDate(nextFriday.getDate() - 6);
-  previousSaturday.setHours(0, 0, 0, 0);
-  
-  console.log(`🎂 البحث عن أعياد الميلاد من ${previousSaturday.toISOString().split('T')[0]} إلى ${nextFriday.toISOString().split('T')[0]}`);
-  
-  // بناء query حسب صلاحيات المستخدم
-  let childrenQuery = { isActive: true, birthDate: { $ne: null } };
-  
-  if (req.user.role !== "admin" && req.user.role !== "serviceLeader") {
-    if ((req.user.role === "servant" || req.user.role === "classTeacher") && req.user.assignedClass) {
-      childrenQuery.class = req.user.assignedClass._id;
-    } else {
-      throw new AuthorizationError("ليس لديك صلاحية للوصول إلى بيانات أعياد الميلاد");
-    }
-  }
-  
-  const allChildren = await Child.find(childrenQuery)
-    .populate("class")
-    .sort({ name: 1 });
-  
-  // فلترة الأطفال حسب تاريخ الميلاد في الأسبوع
-  const birthdayChildren = allChildren.filter(child => {
-    if (!child.birthDate) return false;
-    
-    const birthParts = child.birthDate.split('-');
-    const birthMonth = parseInt(birthParts[1]);
-    const birthDay = parseInt(birthParts[2]);
-    
-    // نعمل تاريخ عيد الميلاد للسنة الحالية
-    const currentYear = now.getFullYear();
-    
-    // نشوف لو التاريخ بين السبت والجمعة
-    const satDate = new Date(previousSaturday.getFullYear(), previousSaturday.getMonth(), previousSaturday.getDate());
-    const friDate = new Date(nextFriday.getFullYear(), nextFriday.getMonth(), nextFriday.getDate());
-    const bDate = new Date(currentYear, birthMonth - 1, birthDay);
-    
-    return bDate >= satDate && bDate <= friDate;
-  });
-  
-  // تجميع حسب الفصول
-  const classBirthdays = {};
-  birthdayChildren.forEach(child => {
-    const classId = child.class?._id?.toString() || 'unknown';
-    const className = child.class?.name || 'غير محدد';
-    
-    if (!classBirthdays[classId]) {
-      classBirthdays[classId] = {
-        class: {
-          _id: classId,
-          name: className,
-        },
-        children: []
-      };
-    }
-    
-    // حساب العمر
-    const birthParts = child.birthDate.split('-');
-    const birthYear = parseInt(birthParts[0]);
-    const age = now.getFullYear() - birthYear;
-    
-    classBirthdays[classId].children.push({
-      _id: child._id,
-      name: child.name,
-      birthDate: child.birthDate,
-      age: age,
-      phone: child.phone,
-      image: child.image || null,
-      thumbnail: child.thumbnail || null,
-      className: className,
-    });
-  });
-  
-  res.json({
-    success: true,
-    data: Object.values(classBirthdays),
-    totalBirthdays: birthdayChildren.length,
-    weekRange: {
-      from: previousSaturday.toISOString().split('T')[0],
-      to: nextFriday.toISOString().split('T')[0],
-    },
-    nextFriday: nextFriday.toISOString().split('T')[0],
-  });
+  res.json(await birthdays(req.user));
 }));
 
 // @route   GET /api/children/:id
@@ -718,109 +628,30 @@ router.get(
       const fridayDates = getFridayDatesBack(4);
       console.log("📅 Checking Friday dates:", fridayDates);
 
+      const childrenIds = classes.flatMap(item => item.children.map(child => child._id));
+      const rows = await Attendance.aggregate([
+        { $match: { person: { $in: childrenIds }, personModel: 'Child', type: 'child' } },
+        { $group: {
+          _id: '$person',
+          totalAttendance: { $sum: 1 },
+          presentCount: { $sum: { $cond: [{ $eq: ['$status', 'present'] }, 1, 0] } },
+          absentCount: { $sum: { $cond: [{ $eq: ['$status', 'absent'] }, 1, 0] } },
+          recentPresent: { $addToSet: { $cond: [
+            { $and: [{ $in: ['$date', fridayDates] }, { $eq: ['$status', 'present'] }] },
+            '$date', null
+          ] } },
+        } },
+      ]);
+      const statsMap = new Map(rows.map(row => [String(row._id), row]));
       for (const classItem of classes) {
-        if (classItem.children.length === 0) {
-          classStats.push({
-            class: {
-              _id: classItem._id,
-              name: classItem.name,
-              stage: classItem.stage,
-              grade: classItem.grade,
-            },
-            totalChildren: 0,
-            children: [],
-            message: "لا يوجد أطفال في هذا الفصل",
-          });
-          continue;
-        }
-
-        console.log(
-          `📊 Processing class: ${classItem.name} with ${classItem.children.length} children`
-        );
-
-        // Get all children IDs for this class
-        const childrenIds = classItem.children.map((child) => child._id);
-
-        // Get attendance statistics for all children in this class at once
-        const attendanceStats = await Attendance.aggregate([
-          {
-            $match: {
-              person: { $in: childrenIds },
-              personModel: "Child",
-              type: "child",
-            },
-          },
-          {
-            $group: {
-              _id: {
-                person: "$person",
-                status: "$status",
-              },
-              count: { $sum: 1 },
-            },
-          },
-          {
-            $group: {
-              _id: "$_id.person",
-              stats: {
-                $push: {
-                  status: "$_id.status",
-                  count: "$count",
-                },
-              },
-              totalRecords: { $sum: "$count" },
-            },
-          },
-        ]);
-
-        // Get recent attendance for consecutive absence check
-        const recentAttendance = await Attendance.find(
-          {
-            person: { $in: childrenIds },
-            personModel: "Child",
-            type: "child",
-            date: { $in: fridayDates },
-          },
-          { person: 1, date: 1, status: 1 }
-        );
-
-        // Create attendance map
-        const attendanceMap = {};
-        recentAttendance.forEach((record) => {
-          const personId = record.person.toString();
-          if (!attendanceMap[personId]) {
-            attendanceMap[personId] = {};
-          }
-          attendanceMap[personId][record.date] = record.status;
-        });
-
-        // Create stats map
-        const statsMap = {};
-        attendanceStats.forEach((stat) => {
-          const personId = stat._id.toString();
-          statsMap[personId] = {
-            totalAttendance: stat.totalRecords,
-            presentCount: 0,
-            absentCount: 0,
-          };
-
-          stat.stats.forEach((s) => {
-            if (s.status === "present") {
-              statsMap[personId].presentCount = s.count;
-            } else if (s.status === "absent") {
-              statsMap[personId].absentCount = s.count;
-            }
-          });
-        });
-
         const childrenWithStats = classItem.children.map((child) => {
           const childId = child._id.toString();
-          const stats = statsMap[childId] || {
+          const stats = statsMap.get(childId) || {
             totalAttendance: 0,
             presentCount: 0,
             absentCount: 0,
           };
-          const childAttendance = attendanceMap[childId] || {};
+
 
           // Calculate attendance rate
           const attendanceRate =
@@ -829,15 +660,8 @@ router.get(
               : 0;
 
           // Calculate consecutive absences
-          let consecutiveAbsences = 0;
-          for (const fridayDate of fridayDates) {
-            const status = childAttendance[fridayDate];
-            if (status === "present") {
-              break;
-            } else if (status === "absent" || !status) {
-              consecutiveAbsences++;
-            }
-          }
+          const firstPresent = fridayDates.findIndex(date => stats.recentPresent?.includes(date));
+          const consecutiveAbsences = firstPresent < 0 ? fridayDates.length : firstPresent;
 
           return {
             _id: child._id,
@@ -845,8 +669,8 @@ router.get(
             phone: child.phone,
             parentName: child.parentName,
             image: child.image || null,
-            thumbnail: child.thumbnail || null,
-            optimizedImage: child.optimizedImage || null,
+            thumbnail: Child.thumbnail(child.image),
+            optimizedImage: child.image?.replace('/upload/', '/upload/f_auto,q_auto/') || null,
             totalAttendance: stats.totalAttendance,
             presentCount: stats.presentCount,
             absentCount: stats.absentCount,
@@ -992,50 +816,14 @@ router.get("/statistics/individual/:id", authMiddleware, async (req, res) => {
       });
     }
 
-    // Find the child
-    const child = await Child.findById(childId).populate("class");
-    if (!child) {
-      return res.status(404).json({
-        success: false,
-        error: "Child not found",
-      });
+    if (!['admin', 'serviceLeader'].includes(req.user.role) && !req.user.assignedClass?._id) {
+      return res.status(403).json({ success: false, error: 'لا يوجد فصل مخصص' });
     }
-
-    console.log(
-      `👶 Found child: ${child.name}, ID: ${child._id}, Class: ${child.class?.name}`
-    );
-
-    // Let's also check what attendance records exist in general
-    const totalAttendanceCount = await Attendance.countDocuments();
-    const childAttendanceCount = await Attendance.countDocuments({
-      type: "child",
-    });
-    console.log(
-      `📊 Database info - Total attendance records: ${totalAttendanceCount}, Child attendance records: ${childAttendanceCount}`
-    );
-
-    // Get all attendance records for this child - try multiple query methods
-    console.log(`🔍 Searching for attendance records for child ID: ${childId}`);
-
-    // Use the same query method as statistics-fresh.js which works
-    let attendanceRecords = await Attendance.find({
-      person: childId,
-      type: "child",
-    }).sort({ date: -1 });
-
-    console.log(
-      `📊 Found ${attendanceRecords.length} attendance records using working query method`
-    );
-    console.log(
-      `📊 First few records:`,
-      attendanceRecords.slice(0, 3).map((r) => ({
-        date: r.date,
-        status: r.status,
-        person: r.person,
-        type: r.type,
-        personModel: r.personModel,
-      }))
-    );
+    const scope = classScope(req.user);
+    const child = await Child.findOne({ _id: childId, ...childFilter(scope) }).populate('class', 'name stage grade');
+    if (!child) return res.status(404).json({ success: false, error: 'الطفل غير متاح' });
+    const attendanceRecords = await Attendance.find({ person: childId, type: 'child' })
+      .select('date status notes').sort({ date: -1 }).lean();
 
     // Calculate basic statistics
     const totalRecords = attendanceRecords.length;
@@ -1060,13 +848,6 @@ router.get("/statistics/individual/:id", authMiddleware, async (req, res) => {
     let maxPresentStreak = 0;
     let maxAbsentStreak = 0;
     let currentStreakType = null;
-
-    // Get recent Friday dates for streak calculation
-    const fridayDates = getFridayDatesBack(12);
-    const attendanceMap = {};
-    attendanceRecords.forEach((record) => {
-      attendanceMap[record.date] = record.status;
-    });
 
     // Calculate current streak from actual records (not Friday assumptions)
     if (attendanceRecords.length > 0) {
@@ -1105,20 +886,13 @@ router.get("/statistics/individual/:id", authMiddleware, async (req, res) => {
       }
     }
 
-    // Prepare recent activity (all records)
+    const weekday = new Intl.DateTimeFormat('ar-EG', { weekday: 'long' });
     const recentActivity = attendanceRecords.map((record) => ({
       date: record.date,
       status: record.status,
-      dayName: new Date(record.date + "T00:00:00").toLocaleDateString("ar-EG", {
-        weekday: "long",
-      }),
+      dayName: weekday.format(new Date(record.date + "T00:00:00")),
       notes: record.notes || "",
     }));
-
-    console.log(
-      `📊 Recent activity created with ${recentActivity.length} records`
-    );
-    console.log(`📊 Recent activity sample:`, recentActivity.slice(0, 2));
 
     // Monthly breakdown for the current year
     const currentYear = new Date().getFullYear();

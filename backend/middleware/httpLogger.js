@@ -6,7 +6,7 @@ const httpLogger = (req, res, next) => {
   // Log request (sanitized)
   logger.http('Incoming request', {
     method: req.method,
-    url: req.originalUrl,
+    url: req.originalUrl.split('?')[0],
     ip: req.ip,
     userAgent: req.get('user-agent'),
   });
@@ -19,7 +19,7 @@ const httpLogger = (req, res, next) => {
     // Only log response metadata, not sensitive data
     logger.http('Outgoing response', {
       method: req.method,
-      url: req.originalUrl,
+      url: req.originalUrl.split('?')[0],
       statusCode: res.statusCode,
       duration: `${duration}ms`,
     });

@@ -87,30 +87,14 @@ export default function ServiceLeaderDashboard() {
       
       const token = localStorage.getItem('token') || localStorage.getItem('auth_token')
       
-      // جلب إحصائيات الأطفال
-      const childrenResponse = await fetch(`${API_BASE_URL}/statistics/church`, {
-        headers: { 'Authorization': `Bearer ${token}` }
-      })
-      
-      // جلب إحصائيات الخدام
-      const servantsResponse = await fetch(`${API_BASE_URL}/servants/statistics/general`, {
-        headers: { 'Authorization': `Bearer ${token}` }
-      })
-      
-      // جلب الخدام المحتاجين متابعة
-      const followUpResponse = await fetch(`${API_BASE_URL}/servants/statistics/follow-up`, {
-        headers: { 'Authorization': `Bearer ${token}` }
-      })
-      
-      // جلب الأطفال المواظبين
-      const consecutiveResponse = await fetch(`${API_BASE_URL}/statistics/consecutive-attendance`, {
-        headers: { 'Authorization': `Bearer ${token}` }
-      })
-
-      // جلب الخدام المواظبين
-      const servantsConsecutiveResponse = await fetch(`${API_BASE_URL}/servants-attendance/consecutive-attendance?minDays=4`, {
-        headers: { 'Authorization': `Bearer ${token}` }
-      })
+      const [childrenResponse, servantsResponse, followUpResponse, consecutiveResponse, servantsConsecutiveResponse] =
+        await Promise.all([
+          '/statistics/church',
+          '/servants/statistics/general',
+          '/servants/statistics/follow-up',
+          '/statistics/consecutive-attendance',
+          '/servants-attendance/consecutive-attendance?minDays=4',
+        ].map(path => fetch(API_BASE_URL + path, { headers: { Authorization: 'Bearer ' + token } })))
 
       const [childrenData, servantsData, followUpData, consecutiveData, servantsConsecutiveData] = await Promise.all([
         childrenResponse.ok ? childrenResponse.json() : { success: false },

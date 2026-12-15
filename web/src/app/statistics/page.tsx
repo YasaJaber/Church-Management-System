@@ -8,22 +8,20 @@ export const dynamic = 'force-dynamic'
 import { useState, useEffect } from 'react'
 import { useAuth } from '@/context/AuthContextSimple'
 import { useRouter } from 'next/navigation'
-import { attendanceAPI } from '@/services/api'
-import { FORCE_PRODUCTION_API } from '@/config/api'
+import { api } from '@/services/api'
 import PageBackButton from '@/components/ui/PageBackButton'
-
-// FORCE production API URL - no localhost allowed
-const API_BASE_URL = FORCE_PRODUCTION_API
+import useSWR from 'swr'
 
 interface AttendanceStats {
   totalChildren: number
   presentToday: number
   absentToday: number
   attendanceRate: number
-  weeklyStats?: any[]
+  date: string
+  weeklyStats: WeeklyData[]
+  classStats: ClassStats[]
+  classes: { _id: string; name: string }[]
   consecutiveAbsent?: any[]
-  topAttendees?: any[]
-  churchStats?: any
 }
 
 interface ClassStats {
@@ -44,248 +42,22 @@ export default function StatisticsPage() {
   const { user, isAuthenticated, isLoading } = useAuth()
   const router = useRouter()
   
-  const [stats, setStats] = useState<AttendanceStats>({
-    totalChildren: 0,
-    presentToday: 0,
-    absentToday: 0,
-    attendanceRate: 0,
-    weeklyStats: [],
-    consecutiveAbsent: [],
-    topAttendees: [],
-    churchStats: null
-  })
-  const [classStats, setClassStats] = useState<ClassStats[]>([])
-  const [weeklyData, setWeeklyData] = useState<WeeklyData[]>([])
-  const [loading, setLoading] = useState(true)
-  const [selectedDate, setSelectedDate] = useState('') // Will be set to most recent attendance date
-  const [selectedPeriod, setSelectedPeriod] = useState('week')
+  const [selectedDate, setSelectedDate] = useState('')
   const [selectedClass, setSelectedClass] = useState('')
-
   useEffect(() => {
-    if (!isLoading && !isAuthenticated) {
-      router.push('/login')
-      return
-    }
-    
-    if (isAuthenticated && user) {
-      // إذا كان المستخدم مدرس فصل أو خادم، يجب أن يرى فصله فقط
-      if ((user.role === 'classTeacher' || user.role === 'servant') && user.assignedClass) {
-        setSelectedClass(user.assignedClass._id)
-      }
-      
-      // Get most recent attendance date and initialize the page
-      initializePage()
-    }
-  }, [isAuthenticated, isLoading, router, user])
+    if (!isLoading && !isAuthenticated) router.push('/login')
+  }, [isAuthenticated, isLoading, router])
 
-  const initializePage = async () => {
-    try {
-      // Get most recent attendance date
-      const token = localStorage.getItem('token') || localStorage.getItem('auth_token')
-      const response = await fetch(`${API_BASE_URL}/attendance/recent-dates?limit=1`, {
-        headers: { 'Authorization': `Bearer ${token}` }
-      })
-      
-      let dateToUse = new Date().toISOString().split('T')[0] // Default to today
-      
-      if (response.ok) {
-        const data = await response.json()
-        if (data.success && data.data && data.data.length > 0) {
-          dateToUse = data.data[0]
-        }
-      }
-      
-      setSelectedDate(dateToUse)
-    } catch (error) {
-      console.error('Error initializing page:', error)
-      // Fallback to today's date
-      setSelectedDate(new Date().toISOString().split('T')[0])
-    }
-  }
+  const { data: stats, error, mutate } = useSWR<AttendanceStats>(
+    isAuthenticated && user ? ['attendance-summary', user._id, user.role, user.assignedClass?._id, selectedDate, selectedClass] : null,
+    async () => (await api.get('/statistics/summary', {
+      params: { date: selectedDate || undefined, classId: selectedClass || undefined }
+    })).data.data,
+    { shouldRetryOnError: false, revalidateOnMount: true }
+  )
 
-  useEffect(() => {
-    if (isAuthenticated && selectedDate) {
-      fetchStatistics()
-    }
-  }, [selectedDate, selectedClass])
-
-  const fetchStatistics = async () => {
-    try {
-      setLoading(true)
-      
-      // تحديد الفصل المناسب حسب الصلاحيات
-      let targetClassId = selectedClass
-      if ((user?.role === 'classTeacher' || user?.role === 'servant') && user?.assignedClass) {
-        // مدرسي الفصول والخدام يرون فصلهم فقط
-        targetClassId = user.assignedClass._id
-      }
-      
-      // Get basic children with attendance status for selected date
-      const childrenWithStatusResponse = await attendanceAPI.getChildrenWithStatus(selectedDate, targetClassId)
-      
-      if (childrenWithStatusResponse.success && childrenWithStatusResponse.data) {
-        const childrenData = childrenWithStatusResponse.data
-        const totalChildren = childrenData.length
-        const presentToday = childrenData.filter((child: any) => child.attendance?.status === 'present').length
-        const absentToday = childrenData.filter((child: any) => child.attendance?.status === 'absent').length
-        const attendanceRate = totalChildren > 0 ? (presentToday / totalChildren) * 100 : 0
-
-        // أمين الخدمة والأدمن يقدروا يشوفوا الإحصائيات المتقدمة
-        let weeklyStats: any[] = []
-        let consecutiveData = { data: [] }
-        let churchData = { data: null }
-        
-        if (user?.role === 'admin' || user?.role === 'serviceLeader') {
-          // Get weekly attendance statistics (last 4 weeks)
-          weeklyStats = await fetchWeeklyStats(targetClassId)
-
-          // Get church overall statistics (for admin/serviceLeader only)
-          try {
-            const token = localStorage.getItem('token') || localStorage.getItem('auth_token')
-            const churchResponse = await fetch(`${API_BASE_URL}/statistics/church`, {
-              headers: { 'Authorization': `Bearer ${token}` }
-            })
-            churchData = churchResponse.ok ? await churchResponse.json() : { data: null }
-          } catch (error) {
-            console.error('Error fetching church data:', error)
-          }
-        }
-
-        setStats({
-          totalChildren,
-          presentToday,
-          absentToday,
-          attendanceRate,
-          weeklyStats: weeklyStats,
-          consecutiveAbsent: consecutiveData.data || [],
-          topAttendees: [],
-          churchStats: churchData.data
-        })
-
-        // Calculate class statistics (only for admin/serviceLeader)
-        if (user?.role === 'admin' || user?.role === 'serviceLeader') {
-          await calculateClassStatistics(childrenData)
-        } else {
-          // مدرسي الفصول يشوفوا إحصائيات فصلهم فقط
-          setClassStats([{
-            className: user?.assignedClass?.name || 'فصلي',
-            totalChildren,
-            presentToday,
-            attendanceRate
-          }])
-        }
-      } else {
-        console.error('Failed to fetch children with status:', childrenWithStatusResponse)
-      }
-
-    } catch (error) {
-      console.error('Error fetching statistics:', error)
-    } finally {
-      setLoading(false)
-    }
-  }
-
-  const fetchWeeklyStats = async (classId?: string): Promise<WeeklyData[]> => {
-    try {
-      // Get last 4 Fridays
-      const fridays = getLastFridays(4)
-      const weeklyData: WeeklyData[] = []
-
-      for (const friday of fridays) {
-        const response = await attendanceAPI.getChildrenWithStatus(friday, classId)
-        if (response.success && response.data) {
-          const children = response.data
-          const total = children.length
-          const present = children.filter((child: any) => child.attendance?.status === 'present').length
-          const rate = total > 0 ? (present / total) * 100 : 0
-          
-          weeklyData.push({
-            date: friday,
-            present,
-            total,
-            rate
-          })
-        }
-      }
-
-      setWeeklyData(weeklyData)
-      return weeklyData
-    } catch (error) {
-      console.error('Error fetching weekly stats:', error)
-      return []
-    }
-  }
-
-  const getLastFridays = (count: number) => {
-    const fridays = []
-    const today = new Date()
-    let current = new Date(today)
-    
-    // Find most recent Friday
-    while (current.getDay() !== 5) {
-      current.setDate(current.getDate() - 1)
-    }
-    
-    // Get last 'count' Fridays
-    for (let i = 0; i < count; i++) {
-      fridays.push(current.toISOString().split('T')[0])
-      current.setDate(current.getDate() - 7)
-    }
-    
-    return fridays.reverse()
-  }
-
-  const calculateClassStatistics = async (childrenData: any[]) => {
-    try {
-      // Group children by class
-      const classGroups: { [key: string]: any[] } = {}
-      
-      childrenData.forEach((child: any) => {
-        const classId = child.class?._id || child.classId
-        if (classId) {
-          if (!classGroups[classId]) {
-            classGroups[classId] = []
-          }
-          classGroups[classId].push(child)
-        }
-      })
-
-      // Calculate stats for each class and filter out experimental classes
-      const classStatsArray: ClassStats[] = Object.keys(classGroups)
-        .map(classId => {
-          const classChildren = classGroups[classId]
-          const totalChildren = classChildren.length
-          const presentToday = classChildren.filter((child: any) => child.attendance?.status === 'present').length
-          const attendanceRate = totalChildren > 0 ? (presentToday / totalChildren) * 100 : 0
-          
-          return {
-            className: classChildren[0]?.class?.name || classChildren[0]?.className || 'فصل غير محدد',
-            totalChildren,
-            presentToday,
-            attendanceRate
-          }
-        })
-        .filter(classData => {
-          // Filter out experimental/test classes
-          const name = classData.className.toLowerCase()
-          return !name.includes('تجريبي') && 
-                 !name.includes('اختبار') && 
-                 !name.includes('test') && 
-                 !name.includes('experimental')
-        })
-
-      // Sort by attendance rate descending
-      classStatsArray.sort((a, b) => b.attendanceRate - a.attendanceRate)
-      
-      console.log('Class statistics calculated:', classStatsArray)
-      setClassStats(classStatsArray)
-
-    } catch (error) {
-      console.error('Error calculating class statistics:', error)
-    }
-  }
-
-  if (loading) {
+  if (error) return <div className="p-6 text-center" role="alert">تعذر تحميل الإحصائيات. <button onClick={() => mutate()}>إعادة المحاولة</button></div>
+  if (!stats) {
     return (
       <div className="flex justify-center items-center min-h-screen bg-gray-50 dark:bg-gray-900">
         <div className="animate-spin rounded-full h-32 w-32 border-b-2 border-primary-600"></div>
@@ -293,6 +65,7 @@ export default function StatisticsPage() {
     )
   }
 
+  const { weeklyStats: weeklyData, classStats } = stats
   return (
     <div className="p-6" dir="rtl">
       <div className="mb-6">
@@ -310,7 +83,7 @@ export default function StatisticsPage() {
             </label>
             <input
               type="date"
-              value={selectedDate}
+              value={selectedDate || stats.date}
               onChange={(e) => setSelectedDate(e.target.value)}
               className="border border-gray-300 rounded-lg px-3 py-2 text-right w-full"
               title="اختر التاريخ"
@@ -330,7 +103,7 @@ export default function StatisticsPage() {
                 className="border border-gray-300 rounded-lg px-3 py-2 text-right w-full"
               >
                 <option value="">جميع الفصول</option>
-                {/* سيتم تحميل الفصول من API */}
+                {stats.classes.map(c => <option key={c._id} value={c._id}>{c.name}</option>)}
               </select>
             </div>
           )}

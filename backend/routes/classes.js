@@ -5,6 +5,7 @@ const { asyncHandler } = require('../middleware/errorHandler');
 const { classValidation } = require('../middleware/validator');
 const { AuthorizationError, NotFoundError } = require('../utils/errors');
 
+const { cached } = require('../utils/readCache');
 const router = express.Router();
 
 // @route   GET /api/classes
@@ -16,7 +17,7 @@ router.get("/", authMiddleware, asyncHandler(async (req, res) => {
   // Role-based access control
   if (req.user.role === "admin" || req.user.role === "serviceLeader") {
     // Admin and Service Leader see all classes
-    classes = await Class.find().sort({ order: 1 });
+    classes = await cached('classes', ['all', req.user.role], 1800, () => Class.find().sort({ order: 1 }).lean());
   } else if (
     (req.user.role === "servant" || req.user.role === "classTeacher") &&
     req.user.assignedClass

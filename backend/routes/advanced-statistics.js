@@ -187,38 +187,30 @@ router.get("/class-comparison", authMiddleware, async (req, res) => {
     console.log(`📅 Date range: ${startDateStr} to ${endDateStr}`);
 
     // الحصول على جميع الفصول
-    const classes = await Class.find({});
-    console.log(`🏫 Found ${classes.length} classes`);
-
+    const [classes, counts, attendance] = await Promise.all([
+      Class.find({}).select('name category').lean(),
+      Child.aggregate([{ $match: { isActive: true } }, { $group: { _id: '$class', count: { $sum: 1 } } }]),
+      Attendance.aggregate([
+        { $match: { type: 'child', date: { $gte: startDateStr, $lte: endDateStr } } },
+        { $group: {
+          _id: '$class', dates: { $addToSet: '$date' },
+          presentCount: { $sum: { $cond: [{ $eq: ['$status', 'present'] }, 1, 0] } },
+          absentCount: { $sum: { $cond: [{ $eq: ['$status', 'absent'] }, 1, 0] } },
+        } },
+      ]),
+    ]);
+    const sizes = new Map(counts.map(row => [String(row._id), row.count]));
+    const byClass = new Map(attendance.map(row => [String(row._id), row]));
     const classComparisons = [];
-
     for (const classObj of classes) {
-      // عدد الأطفال في الفصل
-      const totalChildren = await Child.countDocuments({
-        classId: classObj._id,
-      });
-
-      // سجلات الحضور للفصل في الفترة المحددة
-      const attendanceRecords = await Attendance.find({
-        class: classObj._id,
-        type: "child",
-        date: { $gte: startDateStr, $lte: endDateStr },
-      });
-
-      // حساب الإحصائيات
-      const presentCount = attendanceRecords.filter(
-        (r) => r.status === "present"
-      ).length;
-      const absentCount = attendanceRecords.filter(
-        (r) => r.status === "absent"
-      ).length;
+      const totalChildren = sizes.get(String(classObj._id)) || 0;
+      const { presentCount = 0, absentCount = 0, dates = [] } = byClass.get(String(classObj._id)) || {};
       const totalRecords = presentCount + absentCount;
       const attendanceRate =
         totalRecords > 0 ? Math.round((presentCount / totalRecords) * 100) : 0;
 
       // عدد الجلسات المختلفة
-      const uniqueDates = [...new Set(attendanceRecords.map((r) => r.date))];
-      const totalSessions = uniqueDates.length;
+      const totalSessions = dates.length;
       const avgAttendancePerSession =
         totalSessions > 0
           ? Math.round((presentCount / totalSessions) * 100) / 100
@@ -498,7 +490,7 @@ router.get("/individual-class/:classId", authMiddleware, async (req, res) => {
     const endDateStr = endDateObj.toISOString().split("T")[0];
 
     // الحصول على الأطفال في الفصل
-    const children = await Child.find({ classId }).select("name");
+    const children = await Child.find({ class: classId, isActive: true }).select("name").lean();
     const totalChildren = children.length;
 
     // بيانات الحضور للفصل
@@ -507,8 +499,8 @@ router.get("/individual-class/:classId", authMiddleware, async (req, res) => {
       type: "child",
       date: { $gte: startDateStr, $lte: endDateStr },
     })
-      .populate("person", "name")
-      .sort({ date: 1 });
+      .select('date status person')
+      .sort({ date: 1 }).lean();
 
     // تحليل البيانات حسب الطفل
     const childrenAnalysis = {};
@@ -529,8 +521,10 @@ router.get("/individual-class/:classId", authMiddleware, async (req, res) => {
     const sessionDates = [...new Set(attendanceRecords.map((r) => r.date))];
 
     attendanceRecords.forEach((record) => {
-      const childId = record.person._id.toString();
+      const childId = String(record.person);
       if (childrenAnalysis[childId]) {
+        childrenAnalysis[childId].consecutiveAbsent = record.status === 'absent'
+          ? Math.min(10, childrenAnalysis[childId].consecutiveAbsent + 1) : 0;
         if (record.status === "present") {
           childrenAnalysis[childId].presentCount++;
           childrenAnalysis[childId].lastAttendance = record.date;
@@ -549,21 +543,6 @@ router.get("/individual-class/:classId", authMiddleware, async (req, res) => {
           : 0;
       child.totalSessions = sessionDates.length;
 
-      // حساب الغياب المتتالي
-      const recentRecords = attendanceRecords
-        .filter((r) => r.person._id.toString() === child.childId.toString())
-        .sort((a, b) => new Date(b.date) - new Date(a.date))
-        .slice(0, 10);
-
-      let consecutiveCount = 0;
-      for (const record of recentRecords) {
-        if (record.status === "absent") {
-          consecutiveCount++;
-        } else {
-          break;
-        }
-      }
-      child.consecutiveAbsent = consecutiveCount;
     });
 
     // إحصائيات عامة للفصل

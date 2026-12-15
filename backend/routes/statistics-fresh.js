@@ -8,159 +8,16 @@ const User = require("../models/User");
 const GiftDelivery = require("../models/GiftDelivery");
 const { authMiddleware } = require("../middleware/auth");
 
-// @route   GET /api/statistics/church
-// @desc    Get church-wide statistics for dashboard (Fresh Version)
-// @access  Protected
-router.get("/church", authMiddleware, async (req, res) => {
-  try {
-    console.log("🏛️ Fetching fresh church statistics for dashboard");
-    console.log("👤 User role:", req.user.role);
+const { asyncHandler } = require('../middleware/errorHandler');
+const { summary, churchStats } = require('../utils/attendanceSummary');
 
-    // Get today's date as string (YYYY-MM-DD format)
-    const today = new Date().toISOString().split("T")[0];
-    console.log("📅 Today's date:", today);
+router.get('/summary', authMiddleware, asyncHandler(async (req, res) => {
+  res.json({ success: true, data: await summary(req.user, req.query) });
+}));
 
-    // Role-based statistics - simplified logic
-    let filterQuery = {};
-
-    if (req.user.role === "admin" || req.user.role === "serviceLeader") {
-      // Admin and Service Leader see all church statistics
-      console.log("👑 Admin/ServiceLeader - showing all church statistics");
-      // No filter - show all data
-    } else if (
-      (req.user.role === "classTeacher" || req.user.role === "servant") &&
-      req.user.assignedClass
-    ) {
-      // Class teachers and servants see only their class statistics
-      console.log(
-        "👤 ClassTeacher/Servant - showing class statistics for:",
-        req.user.assignedClass
-      );
-      filterQuery = { class: req.user.assignedClass };
-    } else {
-      // No permissions
-      console.log("❌ Invalid role or no assigned class");
-      return res.status(403).json({
-        success: false,
-        error: "غير مسموح - لا توجد صلاحيات كافية",
-      });
-    }
-
-    // Get statistics based on role
-    const totalChildren = await Child.countDocuments({
-      ...filterQuery,
-      isActive: true,
-    });
-
-    const totalClasses =
-      req.user.role === "admin" || req.user.role === "serviceLeader"
-        ? await Class.countDocuments()
-        : 1; // Class teachers see only their class
-
-    const servantQuery =
-      req.user.role === "admin" || req.user.role === "serviceLeader"
-        ? { role: "servant" }
-        : {
-            role: "servant",
-            assignedClass: req.user.assignedClass,
-          };
-
-    const totalServants = await User.countDocuments(servantQuery);
-
-    // Get today's attendance records
-    const attendanceQuery = {
-      date: today,
-      type: "child",
-      ...filterQuery,
-    };
-
-    const todaysAttendance = await Attendance.find(attendanceQuery);
-
-    console.log("👶 Total children:", totalChildren);
-    console.log("🏫 Total classes:", totalClasses);
-    console.log("🙏 Total servants:", totalServants);
-    console.log("📊 Today's attendance records:", todaysAttendance.length);
-
-    // Calculate present and absent for today
-    const presentToday = todaysAttendance.filter(
-      (record) => record.status === "present"
-    ).length;
-    const absentToday = todaysAttendance.filter(
-      (record) => record.status === "absent"
-    ).length;
-    const totalTodayRecords = presentToday + absentToday;
-
-    console.log("✅ Present today:", presentToday);
-    console.log("❌ Absent today:", absentToday);
-
-    // Calculate attendance rate with improved logic
-    let attendanceRate = 0;
-    if (totalTodayRecords > 0) {
-      attendanceRate = Math.round((presentToday / totalTodayRecords) * 100);
-    } else {
-      // If no attendance data for today, get last 7 days average
-      const weekAgo = new Date();
-      weekAgo.setDate(weekAgo.getDate() - 7);
-      const weekAgoStr = weekAgo.toISOString().split("T")[0];
-
-      const weekAttendance = await Attendance.find({
-        date: { $gte: weekAgoStr, $lte: today },
-        type: "child",
-        ...filterQuery,
-      });
-
-      const weekPresent = weekAttendance.filter(
-        (r) => r.status === "present"
-      ).length;
-      const weekTotal = weekAttendance.length;
-
-      if (weekTotal > 0) {
-        attendanceRate = Math.round((weekPresent / weekTotal) * 100);
-      }
-    }
-
-    console.log("📈 Attendance rate:", attendanceRate + "%");
-
-    // Additional insights
-    const insights = {
-      attendanceStatus:
-        attendanceRate >= 80
-          ? "ممتاز"
-          : attendanceRate >= 60
-          ? "جيد"
-          : "يحتاج تحسين",
-      todayStatus:
-        totalTodayRecords > 0 ? "تم تسجيل الحضور" : "لم يتم تسجيل الحضور بعد",
-    };
-
-    const response = {
-      success: true,
-      data: {
-        totalChildren,
-        totalClasses,
-        totalServants,
-        presentToday,
-        absentToday,
-        attendanceRate,
-        date: today,
-        insights,
-        userRole: req.user.role,
-        isClassSpecific:
-          req.user.role === "classTeacher" || req.user.role === "servant",
-      },
-    };
-
-    console.log("✅ Sending fresh church statistics:", response.data);
-    res.json(response);
-  } catch (error) {
-    console.error("❌ Error fetching fresh church statistics:", error);
-    res.status(500).json({
-      success: false,
-      error: "خطأ في استرجاع إحصائيات الكنيسة",
-      details: error.message,
-    });
-  }
-});
+router.get('/church', authMiddleware, asyncHandler(async (req, res) => {
+  res.json({ success: true, data: await churchStats(req.user) });
+}));
 
 // @route   GET /api/statistics/attendance-overview
 // @desc    Get attendance overview for the last 30 days
@@ -296,18 +153,18 @@ router.get("/children-by-class", authMiddleware, async (req, res) => {
       "name category stage grade"
     );
 
+    const counts = await Child.aggregate([
+      { $match: { class: { $in: classes.map(c => c._id) } } },
+      { $group: {
+        _id: '$class',
+        activeChildren: { $sum: { $cond: ['$isActive', 1, 0] } },
+        inactiveChildren: { $sum: { $cond: ['$isActive', 0, 1] } },
+      } },
+    ]);
+    const byClass = new Map(counts.map(row => [String(row._id), row]));
     const classStats = [];
     for (const classItem of classes) {
-      const activeChildren = await Child.countDocuments({
-        class: classItem._id,
-        isActive: true,
-      });
-
-      const inactiveChildren = await Child.countDocuments({
-        class: classItem._id,
-        isActive: false,
-      });
-
+      const { activeChildren = 0, inactiveChildren = 0 } = byClass.get(String(classItem._id)) || {};
       classStats.push({
         classId: classItem._id,
         name: classItem.name,

@@ -57,4 +57,6 @@ attendanceSchema.index({ recordedBy: 1, date: 1 }); // لمعرفة من سجل 
 attendanceSchema.index({ person: 1, status: 1 }); // لإحصائيات الحضور الفردية
 attendanceSchema.index({ class: 1, status: 1, date: 1 }); // لإحصائيات الفصل
 
+require('../utils/readCache').invalidateOnWrite(attendanceSchema, "stats");
+
 module.exports = mongoose.model("Attendance", attendanceSchema);
