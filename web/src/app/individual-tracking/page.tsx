@@ -55,7 +55,8 @@ interface ChildStatistics {
     absentCount: number
     attendanceRate: number
     currentStreak: number
-    maxStreak: number
+    currentStreakType: string | null
+    maxPresentStreak: number
   }
   dates: {
     presentDates: string[]
@@ -360,7 +361,7 @@ export default function IndividualTrackingPage() {
                         <div>
                           <p className="text-sm text-gray-600">أطول مواظبة</p>
                           <p className="text-2xl font-bold text-yellow-700">
-                            {childStats.summary.maxStreak} أسبوع
+                            {childStats.summary.maxPresentStreak} أسبوع
                           </p>
                         </div>
                       </div>
@@ -375,7 +376,7 @@ export default function IndividualTrackingPage() {
                   </div>
 
                   {/* Current Streak */}
-                  {childStats.summary.currentStreak > 0 && (
+                  {childStats.summary.currentStreakType === 'present' && (
                     <div className="bg-gradient-to-r from-green-50 to-blue-50 p-4 rounded-lg border-l-4 border-green-500">
                       <div className="flex items-center">
                         <TrophyIcon className="w-6 h-6 text-green-600 ml-2" />
