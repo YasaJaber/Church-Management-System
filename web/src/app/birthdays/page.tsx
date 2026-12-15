@@ -22,6 +22,8 @@ interface BirthdayChild {
   _id: string
   name: string
   birthDate: string
+  // The date this week the birthday is celebrated on (YYYY-MM-DD)
+  birthdayDate?: string
   age: number
   phone?: string
   image?: string | null
@@ -262,7 +264,7 @@ export default function BirthdaysPage() {
                           <div className="flex items-center gap-2">
                             <CalendarIcon className="w-4 h-4 text-pink-500 flex-shrink-0" />
                             <span className="text-sm text-gray-700 font-medium">
-                              {formatDate(child.birthDate)}
+                              {formatDate(child.birthdayDate ?? child.birthDate)}
                             </span>
                           </div>
                         </div>

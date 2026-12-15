@@ -196,6 +196,9 @@ test('birthdays across year boundary, backfill and invalidation after writes', a
   const week = await birthdays(admin, '2026-12-31');
   assert.equal(week.totalBirthdays, 2);
   assert.equal(week.data.find(x => x.class._id === second.id).children[0].age, 11);
+  // Shown with this week's date, not the weekday the child was born on.
+  assert.equal(week.data.find(x => x.class._id === first.id).children[0].birthdayDate, '2026-12-31');
+  assert.equal(week.data.find(x => x.class._id === second.id).children[0].birthdayDate, '2027-01-01');
   const url = '/children/directory';
   assert.equal((await request(url)).data[0].count, 36);
   const saved = (await request('/children', admin, { name: 'جديد', classId: first.id, birthDate: '2012-12-31' }, 201)).data;

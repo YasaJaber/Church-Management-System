@@ -95,11 +95,12 @@ async function birthdays(user, today = cairoDate()) {
   const from = dayOffset(to, -6);
   return cached('children', ['birthdays', user.role, scope, from], 3600, async () => {
     const days = Array.from({ length: 7 }, (_, i) => dayOffset(from, i));
-    const years = new Map(days.map(day => [day.slice(5), Number(day.slice(0, 4))]));
+    // Each month-day maps to the date it is celebrated on this week.
+    const dates = new Map(days.map(day => [day.slice(5), day]));
     // Preserve the March 1 celebration for Feb 29 in non-leap years.
-    if (years.has('03-01') && !years.has('02-29')) years.set('02-29', years.get('03-01'));
+    if (dates.has('03-01') && !dates.has('02-29')) dates.set('02-29', dates.get('03-01'));
     const children = await Child.find({
-      ...childFilter(scope), birthMonthDay: { $in: [...years.keys()] }
+      ...childFilter(scope), birthMonthDay: { $in: [...dates.keys()] }
     }).select('name class image phone birthDate').populate('class', 'name').sort({ name: 1 }).lean();
     const groups = new Map();
     for (const child of children) {
@@ -110,7 +111,8 @@ async function birthdays(user, today = cairoDate()) {
       groups.get(id).children.push({
         _id, birthDate, name: child.name, phone, image, className: name,
         thumbnail: Child.thumbnail(image),
-        age: years.get(birthDate.slice(5)) - Number(birthDate.slice(0, 4)),
+        birthdayDate: dates.get(birthDate.slice(5)),
+        age: Number(dates.get(birthDate.slice(5)).slice(0, 4)) - Number(birthDate.slice(0, 4)),
       });
     }
     return { success: true, data: [...groups.values()], totalBirthdays: children.length,
