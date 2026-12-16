@@ -2,6 +2,8 @@
 
 import { Component, ReactNode } from 'react'
 import logger from '@/utils/logger'
+import Button from '@/components/ui/Button'
+import Card from '@/components/ui/Card'
 
 interface Props {
   children: ReactNode
@@ -79,7 +81,7 @@ class ErrorBoundary extends Component<Props, State> {
           className="min-h-screen flex items-center justify-center bg-gray-50 dark:bg-gray-900 p-4"
           dir="rtl"
         >
-          <div className="max-w-md w-full bg-white dark:bg-gray-800 rounded-2xl shadow-xl p-8 text-center">
+          <Card padding="lg" className="max-w-md w-full text-center">
             {/* Error Icon */}
             <div className="w-20 h-20 mx-auto mb-6 bg-red-100 dark:bg-red-900/30 rounded-full flex items-center justify-center">
               <svg 
@@ -107,7 +109,7 @@ class ErrorBoundary extends Component<Props, State> {
 
             {/* Error Details (Development only) */}
             {process.env.NODE_ENV === 'development' && this.state.error && (
-              <div className="mb-6 p-4 bg-red-50 dark:bg-red-900/20 rounded-lg text-right">
+              <div className="mb-6 p-4 bg-red-50 dark:bg-red-900/20 rounded-xl text-right">
                 <p className="text-sm font-mono text-red-700 dark:text-red-300 break-all">
                   {this.state.error.message}
                 </p>
@@ -116,10 +118,7 @@ class ErrorBoundary extends Component<Props, State> {
 
             {/* Action Buttons */}
             <div className="flex flex-col sm:flex-row gap-3 justify-center">
-              <button
-                onClick={this.handleReload}
-                className="px-6 py-3 bg-blue-600 hover:bg-blue-700 text-white font-medium rounded-lg transition-colors duration-200 flex items-center justify-center gap-2"
-              >
+              <Button onClick={this.handleReload}>
                 <svg 
                   className="w-5 h-5" 
                   fill="none" 
@@ -134,12 +133,9 @@ class ErrorBoundary extends Component<Props, State> {
                   />
                 </svg>
                 إعادة تحميل الصفحة
-              </button>
+              </Button>
               
-              <button
-                onClick={this.handleGoHome}
-                className="px-6 py-3 bg-gray-200 hover:bg-gray-300 dark:bg-gray-700 dark:hover:bg-gray-600 text-gray-800 dark:text-white font-medium rounded-lg transition-colors duration-200 flex items-center justify-center gap-2"
-              >
+              <Button variant="secondary" onClick={this.handleGoHome}>
                 <svg 
                   className="w-5 h-5" 
                   fill="none" 
@@ -154,14 +150,14 @@ class ErrorBoundary extends Component<Props, State> {
                   />
                 </svg>
                 الصفحة الرئيسية
-              </button>
+              </Button>
             </div>
 
             {/* Support Info */}
             <p className="mt-6 text-sm text-gray-500 dark:text-gray-400">
               إذا استمرت المشكلة، يرجى التواصل مع الدعم الفني
             </p>
-          </div>
+          </Card>
         </div>
       )
     }

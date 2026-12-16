@@ -6,16 +6,15 @@ import { useState, useEffect } from 'react'
 import { useAuth } from '@/context/AuthContextSimple'
 import { useRouter } from 'next/navigation'
 import { toast } from 'react-hot-toast'
-import {
-  PlusIcon,
-  MagnifyingGlassIcon,
-  UserGroupIcon,
-} from '@heroicons/react/24/outline'
 import { PageLoader } from '@/components/ui/Loader'
-import PageBackButton from '@/components/ui/PageBackButton'
 import AddKidForm from '@/components/AddKidForm'
 import KidCard from '@/components/KidCard'
 import { kidsAPI } from '@/services/api'
+import { MagnifyingGlassIcon, PhotoIcon, PlusIcon, UserGroupIcon } from '@heroicons/react/24/outline'
+import PageHeader from '@/components/ui/PageHeader'
+import Button from '@/components/ui/Button'
+import Card from '@/components/ui/Card'
+import Modal from '@/components/ui/Modal'
 
 interface Kid {
   _id: string
@@ -108,30 +107,21 @@ export default function KidsPage() {
   return (
     <div className="min-h-screen bg-gray-50 dark:bg-gray-900">
       {/* Header */}
-      <header className="bg-white dark:bg-gray-800 shadow-sm border-b dark:border-gray-700">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="flex justify-between items-center h-16">
-            <div className="flex items-center">
-              <PageBackButton className="ml-4" />
-              <h1 className="text-lg sm:text-xl font-semibold text-gray-900 dark:text-white">
-                إدارة الأطفال (مع الصور)
-              </h1>
-            </div>
-            <button
-              onClick={() => setShowAddModal(true)}
-              className="bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded-lg flex items-center gap-2 transition-colors"
-            >
-              <PlusIcon className="w-5 h-5" />
-              <span className="hidden sm:inline">إضافة طفل</span>
-            </button>
-          </div>
-        </div>
-      </header>
+      <PageHeader
+        title="إدارة الأطفال (مع الصور)"
+        icon={PhotoIcon}
+        actions={
+          <Button variant="gold" size="sm" icon={PlusIcon} onClick={() => setShowAddModal(true)}>
+            <span className="hidden sm:inline">إضافة طفل</span>
+            <span className="sm:hidden">إضافة</span>
+          </Button>
+        }
+      />
 
       {/* Main Content */}
-      <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+      <main className="page-main">
         {/* Search Bar */}
-        <div className="bg-white dark:bg-gray-800 p-4 rounded-xl shadow-sm mb-6">
+        <Card padding="sm" className="mb-6">
           <div className="flex flex-col sm:flex-row gap-4 items-center">
             <div className="relative flex-1 w-full">
               <MagnifyingGlassIcon className="w-5 h-5 absolute right-3 top-1/2 -translate-y-1/2 text-gray-400" />
@@ -140,7 +130,7 @@ export default function KidsPage() {
                 placeholder="البحث بالاسم..."
                 value={searchTerm}
                 onChange={(e) => setSearchTerm(e.target.value)}
-                className="w-full pl-4 pr-10 py-2.5 border border-gray-300 dark:border-gray-600 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 dark:bg-gray-700 dark:text-white"
+                className="input-field pr-10"
               />
             </div>
             <div className="flex items-center gap-2 text-sm text-gray-600 dark:text-gray-300">
@@ -151,11 +141,11 @@ export default function KidsPage() {
               </span>
             </div>
           </div>
-        </div>
+        </Card>
 
         {/* Kids Grid */}
         {filteredKids.length === 0 ? (
-          <div className="bg-white dark:bg-gray-800 rounded-xl shadow-sm p-12 text-center">
+          <Card padding="lg" className="text-center">
             <UserGroupIcon className="w-16 h-16 text-gray-300 mx-auto mb-4" />
             <h3 className="text-lg font-medium text-gray-900 dark:text-white mb-2">
               {searchTerm ? 'لا توجد نتائج' : 'لا يوجد أطفال مسجلين'}
@@ -166,15 +156,12 @@ export default function KidsPage() {
                 : 'ابدأ بإضافة طفل جديد باستخدام الزر أعلاه'}
             </p>
             {!searchTerm && (
-              <button
-                onClick={() => setShowAddModal(true)}
-                className="inline-flex items-center gap-2 px-6 py-2.5 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors"
-              >
+              <Button onClick={() => setShowAddModal(true)}>
                 <PlusIcon className="w-5 h-5" />
                 إضافة طفل جديد
-              </button>
+              </Button>
             )}
-          </div>
+          </Card>
         ) : (
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
             {filteredKids.map((kid) => (
@@ -190,27 +177,12 @@ export default function KidsPage() {
 
       {/* Add Kid Modal */}
       {showAddModal && (
-        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
-          <div className="bg-white dark:bg-gray-800 rounded-2xl shadow-xl w-full max-w-lg max-h-[90vh] overflow-y-auto">
-            <div className="sticky top-0 bg-white dark:bg-gray-800 px-6 py-4 border-b dark:border-gray-700 flex items-center justify-between">
-              <h2 className="text-xl font-semibold text-gray-900 dark:text-white">
-                إضافة طفل جديد
-              </h2>
-              <button
-                onClick={() => setShowAddModal(false)}
-                className="text-gray-400 hover:text-gray-600 dark:hover:text-gray-200 text-2xl leading-none"
-              >
-                ✕
-              </button>
-            </div>
-            <div className="p-6">
-              <AddKidForm
-                onSuccess={handleAddSuccess}
-                onCancel={() => setShowAddModal(false)}
-              />
-            </div>
-          </div>
-        </div>
+        <Modal open size="md" title="إضافة طفل جديد" onClose={() => setShowAddModal(false)}>
+          <AddKidForm
+            onSuccess={handleAddSuccess}
+            onCancel={() => setShowAddModal(false)}
+          />
+        </Modal>
       )}
     </div>
   )

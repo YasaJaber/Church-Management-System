@@ -5,6 +5,8 @@ import { toast } from 'react-hot-toast'
 import { attendanceExportService } from '@/services/attendanceExportService'
 import { generateAttendancePDF } from '@/utils/exportToPDF'
 import { ButtonLoader } from '@/components/ui/Loader'
+import Button from '@/components/ui/Button'
+import Card from '@/components/ui/Card'
 
 interface ClassOption {
   _id: string
@@ -94,7 +96,7 @@ export const ExportAttendanceAdmin: React.FC = () => {
   }
 
   return (
-    <div className="bg-white rounded-lg shadow-md p-6">
+    <Card>
       <h2 className="text-2xl font-bold mb-6 text-gray-800">تصدير تقرير الغياب</h2>
       
       <div className="space-y-4">
@@ -109,7 +111,7 @@ export const ExportAttendanceAdmin: React.FC = () => {
             onChange={(e) => setSelectedClass(e.target.value)}
             disabled={isLoadingClasses}
             aria-label="اختيار الفصل"
-            className="w-full px-4 py-2 border border-gray-300 rounded-md focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+            className="input-field"
           >
             <option value="">-- اختر الفصل --</option>
             {classes.map((cls) => (
@@ -132,7 +134,7 @@ export const ExportAttendanceAdmin: React.FC = () => {
             onChange={(e) => setFromDate(e.target.value)}
             placeholder="اختر التاريخ"
             aria-label="من تاريخ"
-            className="w-full px-4 py-2 border border-gray-300 rounded-md focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+            className="input-field"
           />
         </div>
 
@@ -148,19 +150,15 @@ export const ExportAttendanceAdmin: React.FC = () => {
             onChange={(e) => setToDate(e.target.value)}
             placeholder="اختر التاريخ"
             aria-label="إلى تاريخ"
-            className="w-full px-4 py-2 border border-gray-300 rounded-md focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+            className="input-field"
           />
         </div>
 
         {/* زر التصدير */}
-        <button
-          onClick={handleExport}
-          disabled={isLoading || isLoadingClasses}
-          className="w-full bg-blue-600 hover:bg-blue-700 text-white font-bold py-3 px-4 rounded-md transition duration-200 disabled:bg-gray-400 disabled:cursor-not-allowed"
-        >
+        <Button className="w-full" onClick={handleExport} disabled={isLoading || isLoadingClasses}>
           {isLoading ? <ButtonLoader>جاري التصدير...</ButtonLoader> : 'تصدير PDF'}
-        </button>
+        </Button>
       </div>
-    </div>
+    </Card>
   )
 }

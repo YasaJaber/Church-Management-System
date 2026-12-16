@@ -2,9 +2,11 @@
 
 import { useState } from 'react'
 import { toast } from 'react-hot-toast'
-import { CheckCircleIcon, XCircleIcon, XMarkIcon, TrashIcon } from '@heroicons/react/24/outline'
 import ChildAvatar from './ChildAvatar'
 import { ButtonLoader } from '@/components/ui/Loader'
+import { CheckCircleIcon, TrashIcon, XCircleIcon } from '@heroicons/react/24/outline'
+import Button from '@/components/ui/Button'
+import Modal from '@/components/ui/Modal'
 
 interface AttendanceModalProps {
   isOpen: boolean
@@ -88,24 +90,13 @@ export default function AttendanceModal({ isOpen, onClose, child, onSave, onDele
   }
 
   return (
-    <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
-      <div className="bg-white rounded-lg p-6 max-w-md w-full mx-4">
-        {/* Header */}
-        <div className="flex justify-between items-center mb-4">
-          <h3 className="text-lg font-semibold text-gray-900">تسجيل الحضور</h3>
-          <button
-            onClick={handleClose}
-            className="text-gray-400 hover:text-gray-600"
-            disabled={saving || deleting}
-            title="إغلاق"
-            aria-label="إغلاق"
-          >
-            <XMarkIcon className="w-6 h-6" />
-          </button>
-        </div>
-
-        {/* Child Info */}
-        <div className="mb-6 p-4 bg-gray-50 rounded-lg">
+    <Modal
+      open={isOpen}
+      title="تسجيل الحضور"
+      onClose={handleClose}
+      busy={saving || deleting}
+    >
+      <div className="mb-6 p-4 bg-gray-50 rounded-xl">
           <div className="flex items-center gap-4">
             {/* Child Image */}
             <ChildAvatar name={child.name} image={child.image} size="xl" />
@@ -130,7 +121,7 @@ export default function AttendanceModal({ isOpen, onClose, child, onSave, onDele
             <button
               onClick={() => setSelectedStatus('present')}
               disabled={saving || deleting}
-              className={`relative p-4 rounded-lg border-2 transition-all ${
+              className={`relative p-4 rounded-xl border-2 transition-all ${
                 effectiveStatus === 'present'
                   ? 'border-green-500 bg-green-50 text-green-700'
                   : 'border-gray-200 hover:border-green-300 hover:bg-green-50'
@@ -151,7 +142,7 @@ export default function AttendanceModal({ isOpen, onClose, child, onSave, onDele
             <button
               onClick={() => setSelectedStatus('absent')}
               disabled={saving || deleting}
-              className={`relative p-4 rounded-lg border-2 transition-all ${
+              className={`relative p-4 rounded-xl border-2 transition-all ${
                 effectiveStatus === 'absent'
                   ? 'border-red-500 bg-red-50 text-red-700'
                   : 'border-gray-200 hover:border-red-300 hover:bg-red-50'
@@ -179,7 +170,7 @@ export default function AttendanceModal({ isOpen, onClose, child, onSave, onDele
             value={effectiveNotes}
             onChange={(e) => setNotes(e.target.value)}
             disabled={saving || deleting}
-            className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 disabled:opacity-50"
+            className="input-field"
             rows={3}
             placeholder={
               effectiveStatus === 'absent' 
@@ -191,22 +182,13 @@ export default function AttendanceModal({ isOpen, onClose, child, onSave, onDele
 
         {/* Action Buttons */}
         <div className="flex gap-3">
-          <button
-            onClick={handleSave}
-            disabled={!selectedStatus || saving || deleting}
-            className="flex-1 bg-blue-600 text-white py-2 px-4 rounded-lg hover:bg-blue-700 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
-          >
+          <Button className="flex-1" onClick={handleSave} disabled={!selectedStatus || saving || deleting}>
             {saving ? <ButtonLoader>جاري الحفظ...</ButtonLoader> : 'حفظ'}
-          </button>
+          </Button>
           
           {/* زر مسح الحضور - يظهر فقط إذا كان الطفل له تسجيل حضور */}
           {child.hasAttendanceRecord && onDelete && (
-            <button
-              onClick={handleDelete}
-              disabled={saving || deleting}
-              className="bg-red-600 text-white py-2 px-4 rounded-lg hover:bg-red-700 disabled:opacity-50 disabled:cursor-not-allowed transition-colors flex items-center gap-2"
-              title="مسح تسجيل الحضور"
-            >
+            <Button variant="danger" onClick={handleDelete} disabled={saving || deleting} title="مسح تسجيل الحضور">
               {deleting ? (
                 <ButtonLoader>جاري المسح...</ButtonLoader>
               ) : (
@@ -215,18 +197,13 @@ export default function AttendanceModal({ isOpen, onClose, child, onSave, onDele
                   مسح
                 </>
               )}
-            </button>
+            </Button>
           )}
           
-          <button
-            onClick={handleClose}
-            disabled={saving || deleting}
-            className="flex-1 bg-gray-300 text-gray-700 py-2 px-4 rounded-lg hover:bg-gray-400 disabled:opacity-50 transition-colors"
-          >
+          <Button variant="secondary" className="flex-1" onClick={handleClose} disabled={saving || deleting}>
             إلغاء
-          </button>
+          </Button>
         </div>
-      </div>
-    </div>
+    </Modal>
   )
 }

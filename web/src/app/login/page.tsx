@@ -2,15 +2,14 @@
 
 export const dynamic = 'force-dynamic'
 
-
-
-
 import { useState, useEffect } from 'react'
 import { useAuth } from '@/context/AuthContextSimple'
 import { useRouter } from 'next/navigation'
 import { toast } from 'react-hot-toast'
-import { EyeIcon, EyeSlashIcon } from '@heroicons/react/24/outline'
 import { ButtonLoader, PageLoader } from '@/components/ui/Loader'
+import { EyeIcon, EyeSlashIcon } from '@heroicons/react/24/outline'
+import Button from '@/components/ui/Button'
+import ThemeToggle from '@/components/ui/ThemeToggle'
 
 // A scanned child card asks for sign-in first, then opens that child's card.
 const landingPage = () => {
@@ -51,7 +50,7 @@ export default function LoginPage() {
       const result = await login(formData)
       
       if (result.success) {
-        toast.success('مرحباً بك في نظام إدارة الكنيسة! 🎉')
+        toast.success('مرحباً بك في نظام إدارة الكنيسة!')
         router.push(landingPage())
       }
     } catch (error: any) {
@@ -78,31 +77,33 @@ export default function LoginPage() {
   return (
     <div className="min-h-screen flex">
       {/* Left side - Image/Branding */}
-      <div className="hidden lg:flex lg:w-1/2 bg-gradient-to-br from-blue-600 to-indigo-700 items-center justify-center p-12">
+      <div className="hidden lg:flex lg:w-1/2 relative bg-gradient-to-br from-primary-800 to-primary-950 items-center justify-center p-12">
         <div className="text-center text-white">
           <div className="mb-8">
             <img 
               src="/saint-george.png" 
               alt="كنيسة مار جرجس - بأولاد علي" 
-              className="w-40 h-40 mx-auto mb-6 rounded-lg shadow-lg"
+              className="w-40 h-40 mx-auto rounded-2xl shadow-2xl ring-4 ring-gold-500/60"
             />
           </div>
           <h1 className="text-4xl font-bold mb-4">
             كنيسة الشهيد مار جرجس - بأولاد علي
           </h1>
-          <p className="text-xl mb-6">
+          <p className="text-xl mb-6 text-gold-400">
             نظام إدارة الكنيسة
           </p>
-          <p className="text-blue-100 text-lg">
+          <p className="text-primary-100 text-lg">
             منصة شاملة لإدارة شئون الكنيسة والأطفال والخدام
           </p>
         </div>
       </div>
 
       {/* Right side - Login Form */}
-      <div className="w-full lg:w-1/2 flex items-center justify-center p-8">
-        <div className="w-full max-w-md">
+      <div className="relative flex w-full items-center justify-center p-4 sm:p-8 lg:w-1/2">
+        <div className="absolute left-4 top-4"><ThemeToggle look="page" /></div>
+        <div className="card w-full max-w-md p-6 sm:p-8">
           <div className="text-center mb-8">
+            <img src="/saint-george.png" alt="" className="mx-auto mb-4 h-20 w-20 rounded-2xl ring-2 ring-gold-500/60 lg:hidden" />
             <h2 className="text-3xl font-bold text-gray-900 mb-2">
               تسجيل الدخول
             </h2>
@@ -141,13 +142,14 @@ export default function LoginPage() {
                   required
                   value={formData.password}
                   onChange={handleInputChange}
-                  className="input-field pr-10"
+                  className="input-field pl-11"
                   placeholder="أدخل كلمة المرور"
                   disabled={isSubmitting}
                 />
                 <button
                   type="button"
-                  className="absolute inset-y-0 right-0 pr-3 flex items-center"
+                  className="absolute inset-y-0 left-0 flex items-center pl-3"
+                  aria-label={showPassword ? 'إخفاء كلمة المرور' : 'إظهار كلمة المرور'}
                   onClick={() => setShowPassword(!showPassword)}
                   disabled={isSubmitting}
                 >
@@ -168,7 +170,7 @@ export default function LoginPage() {
                   type="checkbox"
                   checked={formData.rememberMe}
                   onChange={handleInputChange}
-                  className="h-4 w-4 text-blue-600 focus:ring-blue-500 border-gray-300 rounded"
+                  className="h-4 w-4 text-primary-600 focus:ring-primary-500 border-gray-300 rounded"
                   disabled={isSubmitting}
                 />
                 <label htmlFor="rememberMe" className="mr-2 block text-sm text-gray-700">
@@ -177,17 +179,9 @@ export default function LoginPage() {
               </div>
             </div>
 
-            <button
-              type="submit"
-              disabled={isSubmitting}
-              className="w-full btn-primary flex items-center justify-center relative"
-            >
-              {isSubmitting ? (
-                <ButtonLoader>جاري تسجيل الدخول...</ButtonLoader>
-              ) : (
-                'تسجيل الدخول'
-              )}
-            </button>
+            <Button type="submit" size="lg" className="w-full" disabled={isSubmitting}>
+              {isSubmitting ? <ButtonLoader>جاري تسجيل الدخول...</ButtonLoader> : 'تسجيل الدخول'}
+            </Button>
           </form>
 
           <div className="mt-8 text-center">

@@ -26,12 +26,11 @@ export default function ChildPagination({ number, pages, total, from, to, go, co
     go(page)
     container?.scrollIntoView({ block: 'start' })
   }
-  const base = 'h-10 min-w-[2.5rem] inline-flex items-center justify-center rounded-lg border text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500'
-  const idle = 'bg-white border-gray-300 text-gray-700 hover:border-blue-500'
+  const base = 'h-10 min-w-[2.5rem] inline-flex items-center justify-center rounded-xl border text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500'
+  const idle = 'bg-white border-gray-300 text-gray-700 hover:border-primary-500'
   const step = `${base} ${idle} gap-1 px-3 disabled:opacity-40 disabled:pointer-events-none`
   return (
-    // The mobile margin keeps the floating theme button off the controls at the end of the page.
-    <nav aria-label="صفحات الأطفال" dir="rtl" className="flex flex-col items-center gap-3 mt-5 mb-16 sm:mb-0">
+    <nav aria-label="صفحات الأطفال" dir="rtl" className="flex flex-col items-center gap-3 mt-5">
       <div className="flex items-center gap-1.5">
         <button type="button" className={step} onClick={() => change(number - 1)} disabled={number === 1}>
           <ChevronRightIcon className="w-4 h-4" aria-hidden="true" />
@@ -44,7 +43,7 @@ export default function ChildPagination({ number, pages, total, from, to, go, co
             <button
               key={page}
               type="button"
-              className={`${base} px-2 ${page === number ? 'bg-blue-600 border-blue-600 text-white' : idle}`}
+              className={`${base} px-2 ${page === number ? 'bg-primary-600 border-primary-600 text-white' : idle}`}
               onClick={() => page !== number && change(page)}
               aria-label={`صفحة ${page}`}
               aria-current={page === number ? 'page' : undefined}
@@ -54,7 +53,7 @@ export default function ChildPagination({ number, pages, total, from, to, go, co
           ))}
         </div>
         <select
-          className={`${compact ? '' : 'sm:hidden'} h-10 rounded-lg border border-gray-300 bg-white text-gray-700 text-sm`}
+          className={`${compact ? '' : 'sm:hidden'} h-10 rounded-xl border border-gray-300 bg-white text-gray-700 text-sm`}
           aria-label="اختر الصفحة"
           value={number}
           onChange={event => change(Number(event.target.value))}

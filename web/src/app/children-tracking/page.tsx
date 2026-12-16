@@ -2,25 +2,26 @@
 
 export const dynamic = 'force-dynamic'
 
-
-
-
 import { useState, useEffect } from 'react'
 import { useRouter } from 'next/navigation'
 import { useAuth } from '@/context/AuthContextSimple'
 import { childrenAPI, statisticsAPI } from '@/services/api'
-import { 
-  PhoneIcon, 
-  UserIcon, 
-  ChartBarIcon,
-  ExclamationTriangleIcon,
-  CheckCircleIcon,
-  XCircleIcon,
-  ClockIcon
-} from '@heroicons/react/24/outline'
 import ChildAvatar from '@/components/ChildAvatar'
-import PageBackButton from '@/components/ui/PageBackButton'
 import { PageLoader } from '@/components/ui/Loader'
+import {
+  AcademicCapIcon,
+  ChartBarIcon,
+  CheckCircleIcon,
+  ClockIcon,
+  ExclamationTriangleIcon,
+  PhoneIcon,
+  UserGroupIcon,
+  XCircleIcon,
+} from '@heroicons/react/24/outline'
+import PageHeader from '@/components/ui/PageHeader'
+import Button, { buttonClass } from '@/components/ui/Button'
+import Card, { StatCard } from '@/components/ui/Card'
+import Modal from '@/components/ui/Modal'
 
 interface Child {
   _id: string
@@ -193,7 +194,7 @@ export default function ChildrenTrackingPage() {
 
   const getAttendanceStatusColor = (rate: number) => {
     if (rate >= 80) return 'text-green-600 bg-green-100'
-    if (rate >= 60) return 'text-yellow-600 bg-yellow-100'
+    if (rate >= 60) return 'text-amber-600 bg-amber-100'
     return 'text-red-600 bg-red-100'
   }
 
@@ -228,7 +229,7 @@ export default function ChildrenTrackingPage() {
           <p className="text-gray-600 mb-6">للوصول لصفحة المتابعة الفردية، يجب تسجيل الدخول بحساب أمين خدمة أو مدير</p>
           <a 
             href="/login" 
-            className="bg-blue-600 text-white px-6 py-2 rounded-lg hover:bg-blue-700 transition-colors"
+            className={buttonClass()}
           >
             تسجيل الدخول
           </a>
@@ -238,20 +239,17 @@ export default function ChildrenTrackingPage() {
   }
 
   return (
-    <div className="p-6 bg-gray-50 min-h-screen" dir="rtl">
-      {/* Header */}
-      <div className="mb-8">
-        <PageBackButton className="mb-3" />
-        <h1 className="text-3xl font-bold text-gray-900 text-right mb-2">
-          المتابعة الفردية للأطفال
-        </h1>
-        <p className="text-gray-600 text-right">
-          متابعة أداء وحضور الأطفال مقسمة حسب الفصول مع إمكانية المتابعة الفردية التفصيلية
-        </p>
-      </div>
+    <div className="min-h-screen bg-gray-50" dir="rtl">
+      <PageHeader
+        title="المتابعة الفردية للأطفال"
+        subtitle="متابعة أداء وحضور الأطفال مقسمة حسب الفصول مع إمكانية المتابعة الفردية التفصيلية"
+        icon={ChartBarIcon}
+      />
+
+      <main className="page-main">
 
       {/* Search and Filter Controls */}
-      <div className="bg-white p-6 rounded-lg shadow-sm mb-8">
+      <Card className="mb-8">
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           <div>
             <label className="block text-sm font-medium text-gray-700 mb-2 text-right">
@@ -262,7 +260,7 @@ export default function ChildrenTrackingPage() {
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
               placeholder="ابحث بالاسم أو اسم ولي الأمر..."
-              className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 text-right"
+              className="input-field"
             />
           </div>
           
@@ -272,7 +270,7 @@ export default function ChildrenTrackingPage() {
                 type="checkbox"
                 checked={filterNeedsFollowUp}
                 onChange={(e) => setFilterNeedsFollowUp(e.target.checked)}
-                className="rounded border-gray-300 text-blue-600 focus:ring-blue-500"
+                className="rounded border-gray-300 text-primary-600 focus:ring-primary-500"
               />
               <span className="text-sm font-medium text-gray-700">
                 عرض الأطفال المحتاجين للمتابعة فقط
@@ -280,59 +278,17 @@ export default function ChildrenTrackingPage() {
             </label>
           </div>
         </div>
-      </div>
+      </Card>
 
       {/* Summary Statistics */}
-      <div className="grid grid-cols-1 md:grid-cols-4 gap-6 mb-8">
-        <div className="bg-white p-6 rounded-lg shadow-sm">
-          <div className="flex items-center">
-            <div className="w-12 h-12 bg-blue-100 rounded-lg flex items-center justify-center ml-4">
-              <UserIcon className="w-6 h-6 text-blue-600" />
-            </div>
-            <div>
-              <p className="text-sm font-medium text-gray-600">إجمالي الفصول</p>
-              <p className="text-2xl font-bold text-gray-900">{classStats.length}</p>
-            </div>
-          </div>
-        </div>
+      <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4 mb-8">
+        <StatCard icon={AcademicCapIcon} tone="primary" label="إجمالي الفصول" value={classStats.length} />
 
-        <div className="bg-white p-6 rounded-lg shadow-sm">
-          <div className="flex items-center">
-            <div className="w-12 h-12 bg-green-100 rounded-lg flex items-center justify-center ml-4">
-              <UserIcon className="w-6 h-6 text-green-600" />
-            </div>
-            <div>
-              <p className="text-sm font-medium text-gray-600">إجمالي الأطفال</p>
-              <p className="text-2xl font-bold text-gray-900">
-                {classStats.reduce((sum, cls) => sum + cls.totalChildren, 0)}
-              </p>
-            </div>
-          </div>
-        </div>
+        <StatCard icon={UserGroupIcon} tone="success" label="إجمالي الأطفال" value={classStats.reduce((sum, cls) => sum + cls.totalChildren, 0)} />
 
-        <div className="bg-white p-6 rounded-lg shadow-sm">
-          <div className="flex items-center">
-            <div className="w-12 h-12 bg-yellow-100 rounded-lg flex items-center justify-center ml-4">
-              <ExclamationTriangleIcon className="w-6 h-6 text-yellow-600" />
-            </div>
-            <div>
-              <p className="text-sm font-medium text-gray-600">يحتاجون متابعة</p>
-              <p className="text-2xl font-bold text-gray-900">
-                {classStats.reduce((sum, cls) => sum + (cls.childrenNeedingFollowUp || 0), 0)}
-              </p>
-            </div>
-          </div>
-        </div>
+        <StatCard icon={ExclamationTriangleIcon} tone="warning" label="يحتاجون متابعة" value={classStats.reduce((sum, cls) => sum + (cls.childrenNeedingFollowUp || 0), 0)} />
 
-        <div className="bg-white p-6 rounded-lg shadow-sm">
-          <div className="flex items-center">
-            <div className="w-12 h-12 bg-purple-100 rounded-lg flex items-center justify-center ml-4">
-              <ChartBarIcon className="w-6 h-6 text-purple-600" />
-            </div>
-            <div>
-              <p className="text-sm font-medium text-gray-600">معدل الحضور العام</p>
-              <p className="text-2xl font-bold text-gray-900">
-                {(() => {
+        <StatCard icon={ChartBarIcon} tone="primary" label="معدل الحضور العام" value={<>{(() => {
                   const totalAttendance = classStats.reduce((sum, cls) => 
                     sum + cls.children.reduce((childSum, child) => childSum + child.totalAttendance, 0), 0
                   )
@@ -340,31 +296,27 @@ export default function ChildrenTrackingPage() {
                     sum + cls.children.reduce((childSum, child) => childSum + child.presentCount, 0), 0
                   )
                   return totalAttendance > 0 ? Math.round((totalPresent / totalAttendance) * 100) : 0
-                })()}%
-              </p>
-            </div>
-          </div>
-        </div>
+                })()}%</>} />
       </div>
 
       {/* Classes List */}
       <div className="space-y-6">
         {displayClasses.length === 0 ? (
-          <div className="bg-white p-8 rounded-lg shadow-sm text-center">
+          <Card padding="lg" className="text-center">
             <p className="text-gray-500 text-lg">لا توجد فصول للعرض</p>
-          </div>
+          </Card>
         ) : (
           displayClasses.map((classItem) => (
-          <div key={classItem.class._id} className="bg-white rounded-lg shadow-sm overflow-hidden">
+          <Card padding="none" className="overflow-hidden" key={classItem.class._id}>
             {/* Class Header */}
             <div 
-              className="p-6 bg-gray-50 border-b cursor-pointer hover:bg-gray-100 transition-colors"
+              className="p-5 sm:p-6 border-b cursor-pointer hover:bg-gray-50 transition-colors"
               onClick={() => toggleClassExpansion(classItem.class._id)}
             >
               <div className="flex items-center justify-between">
                 <div className="flex items-center space-x-4 space-x-reverse">
-                  <div className="w-12 h-12 bg-blue-100 rounded-lg flex items-center justify-center">
-                    <UserIcon className="w-6 h-6 text-blue-600" />
+                  <div className="w-12 h-12 bg-primary-100 rounded-xl flex items-center justify-center">
+                    <AcademicCapIcon className="w-6 h-6 text-primary-600" />
                   </div>
                   <div>
                     <h3 className="text-xl font-bold text-gray-900">{classItem.class.name}</h3>
@@ -409,7 +361,7 @@ export default function ChildrenTrackingPage() {
                 ) : (
                   <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
                     {classItem.children.map((child) => (
-                      <div key={child._id} className="border border-gray-200 rounded-lg p-4 hover:shadow-md transition-shadow">
+                      <div key={child._id} className="border border-gray-200 rounded-xl p-4 hover:shadow-md transition-shadow">
                         <div className="flex items-start justify-between mb-4">
                           <div className="flex items-center gap-3 flex-1">
                             {/* Child Image */}
@@ -451,22 +403,15 @@ export default function ChildrenTrackingPage() {
 
                         {/* Action Buttons */}
                         <div className="flex space-x-2 space-x-reverse">
-                          <button
-                            onClick={() => fetchIndividualStatistics(child._id)}
-                            className="flex-1 bg-blue-600 text-white px-3 py-2 rounded-lg text-sm font-medium hover:bg-blue-700 transition-colors flex items-center justify-center space-x-1 space-x-reverse"
-                          >
+                          <Button size="sm" className="flex-1" onClick={() => fetchIndividualStatistics(child._id)}>
                             <ChartBarIcon className="w-4 h-4" />
                             <span>التفاصيل</span>
-                          </button>
+                          </Button>
                           
                           {child.phone && (
-                            <button
-                              onClick={() => makePhoneCall(child.phone!)}
-                              className="bg-green-600 text-white px-3 py-2 rounded-lg text-sm font-medium hover:bg-green-700 transition-colors flex items-center justify-center"
-                              title="اتصال"
-                            >
+                            <Button variant="success" size="sm" onClick={() => makePhoneCall(child.phone!)} title="اتصال">
                               <PhoneIcon className="w-4 h-4" />
-                            </button>
+                            </Button>
                           )}
                         </div>
                       </div>
@@ -475,53 +420,37 @@ export default function ChildrenTrackingPage() {
                 )}
               </div>
             )}
-          </div>
+          </Card>
         ))
         )}
       </div>
 
       {/* Individual Statistics Modal */}
       {showModal && selectedChild && (
-        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center p-4 z-50">
-          <div className="bg-white rounded-lg max-w-4xl w-full max-h-[90vh] overflow-y-auto">
-            {/* Modal Header */}
-            <div className="p-6 border-b border-gray-200">
-              <div className="flex items-center justify-between">
-                <div className="flex items-center gap-4">
-                  {/* Child Image in Modal */}
-                  <ChildAvatar name={selectedChild.child.name} image={selectedChild.child.image} size="xl" />
-                  <div>
-                    <h2 className="text-2xl font-bold text-gray-900">{selectedChild.child.name}</h2>
-                    <p className="text-gray-600">
-                      {selectedChild.child.class.name} • 
-                      {selectedChild.child.parentName && ` ولي الأمر: ${selectedChild.child.parentName}`}
-                    </p>
-                  </div>
-                </div>
-                <button
-                  onClick={() => setShowModal(false)}
-                  className="text-gray-400 hover:text-gray-600"
-                  title="إغلاق"
-                >
-                  <XCircleIcon className="w-6 h-6" />
-                </button>
-              </div>
-            </div>
-
-            {/* Modal Content */}
-            <div className="p-6">
+        <Modal
+          open
+          size="xl"
+          title={
+            <span className="flex items-center gap-3">
+              <ChildAvatar name={selectedChild.child.name} image={selectedChild.child.image} />
+              {selectedChild.child.name}
+            </span>
+          }
+          description={`${selectedChild.child.class.name}${selectedChild.child.parentName ? ` • ولي الأمر: ${selectedChild.child.parentName}` : ''}`}
+          onClose={() => setShowModal(false)}
+        >
               {/* Summary Statistics */}
               <div className="grid grid-cols-1 md:grid-cols-4 gap-6 mb-8">
-                <div className="bg-blue-50 p-4 rounded-lg">
+                <div className="bg-primary-50 p-4 rounded-xl">
                   <div className="text-center">
-                    <div className="text-2xl font-bold text-blue-600 mb-1">
+                    <div className="text-2xl font-bold text-primary-600 mb-1">
                       {selectedChild.summary.totalRecords}
                     </div>
-                    <div className="text-sm text-blue-700">إجمالي السجلات</div>
+                    <div className="text-sm text-primary-700">إجمالي السجلات</div>
                   </div>
                 </div>
 
-                <div className="bg-green-50 p-4 rounded-lg">
+                <div className="bg-green-50 p-4 rounded-xl">
                   <div className="text-center">
                     <div className="text-2xl font-bold text-green-600 mb-1">
                       {selectedChild.summary.presentCount}
@@ -530,7 +459,7 @@ export default function ChildrenTrackingPage() {
                   </div>
                 </div>
 
-                <div className="bg-red-50 p-4 rounded-lg">
+                <div className="bg-red-50 p-4 rounded-xl">
                   <div className="text-center">
                     <div className="text-2xl font-bold text-red-600 mb-1">
                       {selectedChild.summary.absentCount}
@@ -539,18 +468,18 @@ export default function ChildrenTrackingPage() {
                   </div>
                 </div>
 
-                <div className="bg-purple-50 p-4 rounded-lg">
+                <div className="bg-primary-50 p-4 rounded-xl">
                   <div className="text-center">
-                    <div className="text-2xl font-bold text-purple-600 mb-1">
+                    <div className="text-2xl font-bold text-primary-600 mb-1">
                       {selectedChild.summary.attendanceRate.toFixed(1)}%
                     </div>
-                    <div className="text-sm text-purple-700">معدل الحضور</div>
+                    <div className="text-sm text-primary-700">معدل الحضور</div>
                   </div>
                 </div>
               </div>
 
               {/* Streak Information */}
-              <div className="bg-gray-50 p-4 rounded-lg mb-6">
+              <div className="bg-gray-50 p-4 rounded-xl mb-6">
                 <h3 className="text-lg font-semibold text-gray-900 mb-3">إحصائيات المواظبة</h3>
                 <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                   <div className="text-center">
@@ -584,18 +513,18 @@ export default function ChildrenTrackingPage() {
                 <div className="space-y-2">
                   {selectedChild.recentAttendance && selectedChild.recentAttendance.length > 0 ? (
                     selectedChild.recentAttendance.map((activity, index) => (
-                      <div key={index} className="flex items-center justify-between p-3 bg-gray-50 rounded-lg">
+                      <div key={index} className="flex items-center justify-between p-3 bg-gray-50 rounded-xl">
                         <div className="flex items-center space-x-3 space-x-reverse">
                           <div className={`w-8 h-8 rounded-full flex items-center justify-center ${
                             activity.status === 'present' ? 'bg-green-100' : 
-                            activity.status === 'absent' ? 'bg-red-100' : 'bg-yellow-100'
+                            activity.status === 'absent' ? 'bg-red-100' : 'bg-amber-100'
                           }`}>
                             {activity.status === 'present' ? (
                               <CheckCircleIcon className="w-4 h-4 text-green-600" />
                             ) : activity.status === 'absent' ? (
                               <XCircleIcon className="w-4 h-4 text-red-600" />
                             ) : (
-                              <ClockIcon className="w-4 h-4 text-yellow-600" />
+                              <ClockIcon className="w-4 h-4 text-amber-600" />
                             )}
                           </div>
                           <div>
@@ -641,7 +570,7 @@ export default function ChildrenTrackingPage() {
                   <h3 className="text-lg font-semibold text-gray-900 mb-3">الإحصائيات الشهرية</h3>
                   <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
                     {selectedChild.monthlyBreakdown.map((month) => (
-                      <div key={month.month} className="border border-gray-200 rounded-lg p-4">
+                      <div key={month.month} className="border border-gray-200 rounded-xl p-4">
                         <div className="text-center">
                           <div className="font-semibold text-gray-900 mb-2">{month.monthName}</div>
                           <div className="text-sm text-gray-600 mb-2">
@@ -656,10 +585,9 @@ export default function ChildrenTrackingPage() {
                   </div>
                 </div>
               )}
-            </div>
-          </div>
-        </div>
+            </Modal>
       )}
+      </main>
     </div>
   )
 }

@@ -7,7 +7,6 @@ import { EnhancedStorage } from '@/utils/storage'
 import { useAuth } from '@/context/AuthContextSimple'
 import { useRouter } from 'next/navigation'
 import { API_BASE_URL } from '@/services/api'
-import PageBackButton from '@/components/ui/PageBackButton'
 import {
   AttendanceTrendLineChart,
   DailyAttendanceRateChart,
@@ -16,6 +15,21 @@ import {
   WeeklyComparisonChart,
 } from '@/components/AdvancedCharts'
 import { PageLoader } from '@/components/ui/Loader'
+import {
+  ArrowDownIcon,
+  ArrowTrendingUpIcon,
+  ArrowUpIcon,
+  CalendarDaysIcon,
+  ChartBarIcon,
+  ChartPieIcon,
+  CheckCircleIcon,
+  MinusIcon,
+  ScaleIcon,
+  TableCellsIcon,
+  XCircleIcon,
+} from '@heroicons/react/24/outline'
+import PageHeader from '@/components/ui/PageHeader'
+import Card, { StatCard, SectionTitle, EmptyState } from '@/components/ui/Card'
 
 console.log('🚀 Advanced Statistics API URL:', API_BASE_URL)
 
@@ -43,6 +57,15 @@ interface ClassItem {
   name: string
   grade?: string
 }
+
+const tabs = [
+  { id: 'trends', label: 'منحنى الاتجاهات', icon: ArrowTrendingUpIcon },
+  { id: 'daily', label: 'التحليل اليومي', icon: CalendarDaysIcon },
+  { id: 'weekly', label: 'المقارنة الأسبوعية', icon: ChartBarIcon },
+  { id: 'comparison', label: 'مقارنة الفصول', icon: ScaleIcon },
+  { id: 'distribution', label: 'التوزيع الإجمالي', icon: ChartPieIcon },
+  { id: 'table', label: 'جدول المقارنة اليومية', icon: TableCellsIcon },
+] as const
 
 export default function AdvancedStatisticsPage() {
   const { user, isAuthenticated, isLoading } = useAuth()
@@ -161,7 +184,7 @@ export default function AdvancedStatisticsPage() {
 
   const getAttendanceRateColor = (rate: number) => {
     if (rate >= 80) return 'bg-green-100 text-green-800'
-    if (rate >= 60) return 'bg-yellow-100 text-yellow-800'
+    if (rate >= 60) return 'bg-amber-100 text-amber-800'
     return 'bg-red-100 text-red-800'
   }
 
@@ -171,7 +194,7 @@ export default function AdvancedStatisticsPage() {
 
   if (!isAuthenticated) {
     return (
-      <div className="min-h-screen bg-gradient-to-br from-blue-50 to-indigo-100 flex items-center justify-center">
+      <div className="min-h-screen bg-gray-50 flex items-center justify-center">
         <div className="text-center">
           <p className="text-gray-600">يرجى تسجيل الدخول أولاً</p>
         </div>
@@ -180,30 +203,26 @@ export default function AdvancedStatisticsPage() {
   }
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-blue-50 to-indigo-100" dir="rtl">
-      <div className="container mx-auto px-4 py-8">
-        {/* Header */}
-        <div className="bg-white rounded-2xl shadow-lg p-6 mb-8">
-          <PageBackButton className="mb-3" />
-          <h1 className="text-3xl font-bold text-gray-800 mb-2">
-            📊 الإحصائيات المتقدمة والتحليلات البيانية
-          </h1>
-          <p className="text-gray-600">
-            {user?.role === 'admin' || user?.role === 'serviceLeader' 
-              ? 'رسوم بيانية تفاعلية ومقارنات شاملة مع تحليل الاتجاهات' 
-              : 'رسوم بيانية وتحليلات مفصلة لفصلك'}
-          </p>
-        </div>
+    <div className="min-h-screen bg-gray-50" dir="rtl">
+      <PageHeader
+        title="الإحصائيات المتقدمة والتحليلات البيانية"
+        subtitle={user?.role === 'admin' || user?.role === 'serviceLeader'
+          ? 'رسوم بيانية تفاعلية ومقارنات شاملة مع تحليل الاتجاهات'
+          : 'رسوم بيانية وتحليلات مفصلة لفصلك'}
+        icon={ChartPieIcon}
+      />
+
+      <main className="page-main">
 
         {/* Filters */}
-        <div className="bg-white rounded-xl shadow-lg p-6 mb-8">
+        <Card className="mb-8">
           <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
             <div>
               <label className="block text-sm font-medium text-gray-700 mb-2">الفترة الزمنية</label>
               <select
                 value={selectedPeriod}
                 onChange={(e) => setSelectedPeriod(e.target.value)}
-                className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                className="input-field"
                 title="اختر الفترة الزمنية"
               >
                 <option value="week">أسبوع</option>
@@ -219,7 +238,7 @@ export default function AdvancedStatisticsPage() {
                 <select
                   value={selectedClass}
                   onChange={(e) => setSelectedClass(e.target.value)}
-                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                  className="input-field"
                   title="اختر الفصل"
                 >
                   <option value="">جميع الفصول</option>
@@ -230,7 +249,7 @@ export default function AdvancedStatisticsPage() {
                   ))}
                 </select>
               ) : (
-                <div className="w-full px-3 py-2 border border-gray-300 rounded-lg bg-gray-50">
+                <div className="w-full px-3 py-2 border border-gray-300 rounded-xl bg-gray-50">
                   {availableClasses.find(c => c._id === selectedClass)?.name || 'فصلك'}
                 </div>
               )}
@@ -242,7 +261,7 @@ export default function AdvancedStatisticsPage() {
                 type="date"
                 value={startDate}
                 onChange={(e) => setStartDate(e.target.value)}
-                className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                className="input-field"
                 title="تاريخ البداية"
                 placeholder="اختر تاريخ البداية"
               />
@@ -254,85 +273,33 @@ export default function AdvancedStatisticsPage() {
                 type="date"
                 value={endDate}
                 onChange={(e) => setEndDate(e.target.value)}
-                className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                className="input-field"
                 title="تاريخ النهاية"
                 placeholder="اختر تاريخ النهاية"
               />
             </div>
           </div>
-        </div>
+        </Card>
 
         {/* Tabs */}
-        <div className="bg-white rounded-xl shadow-lg mb-8">
+        <Card padding="none" className="mb-8">
           <div className="border-b border-gray-200">
-            <nav className="-mb-px flex space-x-8 px-6 overflow-x-auto" dir="ltr">
-              <button
-                onClick={() => setActiveTab('trends')}
-                className={`py-4 px-1 border-b-2 font-medium text-sm whitespace-nowrap ${
-                  activeTab === 'trends'
-                    ? 'border-blue-500 text-blue-600'
-                    : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300'
-                }`}
-              >
-                📈 منحنى الاتجاهات
-              </button>
-
-              <button
-                onClick={() => setActiveTab('daily')}
-                className={`py-4 px-1 border-b-2 font-medium text-sm whitespace-nowrap ${
-                  activeTab === 'daily'
-                    ? 'border-blue-500 text-blue-600'
-                    : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300'
-                }`}
-              >
-                📅 التحليل اليومي
-              </button>
-
-              <button
-                onClick={() => setActiveTab('weekly')}
-                className={`py-4 px-1 border-b-2 font-medium text-sm whitespace-nowrap ${
-                  activeTab === 'weekly'
-                    ? 'border-blue-500 text-blue-600'
-                    : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300'
-                }`}
-              >
-                📊 المقارنة الأسبوعية
-              </button>
-
-              {(user?.role === 'admin' || user?.role === 'serviceLeader') && (
+            <nav className="-mb-px flex gap-6 overflow-x-auto px-5 sm:px-6">
+              {tabs.filter(tab => tab.id !== 'comparison' || user?.role === 'admin' || user?.role === 'serviceLeader').map(({ id, label, icon: TabIcon }) => (
                 <button
-                  onClick={() => setActiveTab('comparison')}
-                  className={`py-4 px-1 border-b-2 font-medium text-sm whitespace-nowrap ${
-                    activeTab === 'comparison'
-                      ? 'border-blue-500 text-blue-600'
-                      : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300'
+                  key={id}
+                  onClick={() => setActiveTab(id)}
+                  aria-current={activeTab === id ? 'page' : undefined}
+                  className={`inline-flex items-center gap-2 whitespace-nowrap border-b-2 px-1 py-4 text-sm font-medium transition-colors ${
+                    activeTab === id
+                      ? 'border-gold-500 text-primary-700'
+                      : 'border-transparent text-gray-500 hover:border-gray-300 hover:text-gray-700'
                   }`}
                 >
-                  ⚖️ مقارنة الفصول
+                  <TabIcon className="h-5 w-5" aria-hidden="true" />
+                  {label}
                 </button>
-              )}
-
-              <button
-                onClick={() => setActiveTab('distribution')}
-                className={`py-4 px-1 border-b-2 font-medium text-sm whitespace-nowrap ${
-                  activeTab === 'distribution'
-                    ? 'border-blue-500 text-blue-600'
-                    : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300'
-                }`}
-              >
-                🎯 التوزيع الإجمالي
-              </button>
-
-              <button
-                onClick={() => setActiveTab('table')}
-                className={`py-4 px-1 border-b-2 font-medium text-sm whitespace-nowrap ${
-                  activeTab === 'table'
-                    ? 'border-blue-500 text-blue-600'
-                    : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300'
-                }`}
-              >
-                📋 جدول المقارنة اليومية
-              </button>
+              ))}
             </nav>
           </div>
 
@@ -341,9 +308,7 @@ export default function AdvancedStatisticsPage() {
             {/* منحنى الاتجاهات */}
             {activeTab === 'trends' && (
               <div>
-                <h3 className="text-xl font-bold text-gray-800 mb-6">
-                  📈 منحنى الحضور والغياب عبر الوقت
-                </h3>
+                <SectionTitle icon={ArrowTrendingUpIcon} className="mb-2">منحنى الحضور والغياب عبر الوقت</SectionTitle>
                 <p className="text-gray-600 mb-6">
                   رسم بياني خطي يوضح الاتجاهات والأنماط في الحضور والغياب
                 </p>
@@ -351,78 +316,26 @@ export default function AdvancedStatisticsPage() {
                 {trendsData.length > 0 ? (
                   <div className="space-y-8">
                     {/* Chart */}
-                    <div className="bg-white border border-gray-200 rounded-lg p-6 shadow-sm">
+                    <Card>
                       <AttendanceTrendLineChart data={trendsData} />
-                    </div>
+                    </Card>
 
                     {/* Summary Stats */}
-                    <div className="grid grid-cols-1 md:grid-cols-4 gap-6">
-                      <div className="bg-green-50 border border-green-200 rounded-lg p-6 hover:shadow-lg transition-shadow">
-                        <div className="flex items-center">
-                          <div className="p-3 rounded-full bg-green-100 mr-4">
-                            <span className="text-2xl">✅</span>
-                          </div>
-                          <div>
-                            <div className="text-2xl font-bold text-green-600">
-                              {trendsData.reduce((sum, item) => sum + item.present, 0)}
-                            </div>
-                            <div className="text-sm text-green-700">إجمالي الحاضرين</div>
-                          </div>
-                        </div>
-                      </div>
+                    <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
+                      <StatCard icon={CheckCircleIcon} tone="success" label="إجمالي الحاضرين" value={<>{trendsData.reduce((sum, item) => sum + item.present, 0)}</>} />
                       
-                      <div className="bg-red-50 border border-red-200 rounded-lg p-6 hover:shadow-lg transition-shadow">
-                        <div className="flex items-center">
-                          <div className="p-3 rounded-full bg-red-100 mr-4">
-                            <span className="text-2xl">❌</span>
-                          </div>
-                          <div>
-                            <div className="text-2xl font-bold text-red-600">
-                              {trendsData.reduce((sum, item) => sum + item.absent, 0)}
-                            </div>
-                            <div className="text-sm text-red-700">إجمالي الغائبين</div>
-                          </div>
-                        </div>
-                      </div>
+                      <StatCard icon={XCircleIcon} tone="danger" label="إجمالي الغائبين" value={<>{trendsData.reduce((sum, item) => sum + item.absent, 0)}</>} />
                       
-                      <div className="bg-blue-50 border border-blue-200 rounded-lg p-6 hover:shadow-lg transition-shadow">
-                        <div className="flex items-center">
-                          <div className="p-3 rounded-full bg-blue-100 mr-4">
-                            <span className="text-2xl">📅</span>
-                          </div>
-                          <div>
-                            <div className="text-2xl font-bold text-blue-600">
-                              {trendsData.length}
-                            </div>
-                            <div className="text-sm text-blue-700">عدد الأيام</div>
-                          </div>
-                        </div>
-                      </div>
+                      <StatCard icon={CalendarDaysIcon} tone="primary" label="عدد الأيام" value={<>{trendsData.length}</>} />
                       
-                      <div className="bg-purple-50 border border-purple-200 rounded-lg p-6 hover:shadow-lg transition-shadow">
-                        <div className="flex items-center">
-                          <div className="p-3 rounded-full bg-purple-100 mr-4">
-                            <span className="text-2xl">📊</span>
-                          </div>
-                          <div>
-                            <div className="text-2xl font-bold text-purple-600">
-                              {trendsData.length > 0 ? 
+                      <StatCard icon={ChartBarIcon} tone="primary" label="متوسط معدل الحضور" value={<>{trendsData.length > 0 ? 
                                 Math.round((trendsData.reduce((sum, item) => 
                                   sum + (item.total > 0 ? (item.present / item.total) * 100 : 0), 0
-                                ) / trendsData.length) * 100) / 100 : 0}%
-                            </div>
-                            <div className="text-sm text-purple-700">متوسط معدل الحضور</div>
-                          </div>
-                        </div>
-                      </div>
+                                ) / trendsData.length) * 100) / 100 : 0}%</>} />
                     </div>
                   </div>
                 ) : (
-                  <div className="text-center py-12">
-                    <div className="text-gray-400 text-6xl mb-4">📊</div>
-                    <p className="text-gray-600">لا توجد بيانات للفترة المحددة</p>
-                    <p className="text-sm text-gray-500 mt-2">جرب تغيير الفترة الزمنية أو الفصل المحدد</p>
-                  </div>
+                  <EmptyState icon={ChartBarIcon} title="لا توجد بيانات للفترة المحددة">جرب تغيير الفترة الزمنية أو الفصل المحدد</EmptyState>
                 )}
               </div>
             )}
@@ -430,24 +343,19 @@ export default function AdvancedStatisticsPage() {
             {/* التحليل اليومي */}
             {activeTab === 'daily' && (
               <div>
-                <h3 className="text-xl font-bold text-gray-800 mb-6">
-                  📅 معدل الحضور اليومي
-                </h3>
+                <SectionTitle icon={CalendarDaysIcon} className="mb-2">معدل الحضور اليومي</SectionTitle>
                 <p className="text-gray-600 mb-6">
                   رسم بياني يوضح معدل الحضور بالنسبة المئوية لكل يوم
                 </p>
                 
                 {trendsData.length > 0 ? (
                   <div className="space-y-6">
-                    <div className="bg-white border border-gray-200 rounded-lg p-6 shadow-sm">
+                    <Card>
                       <DailyAttendanceRateChart data={trendsData} />
-                    </div>
+                    </Card>
                   </div>
                 ) : (
-                  <div className="text-center py-12">
-                    <div className="text-gray-400 text-6xl mb-4">📅</div>
-                    <p className="text-gray-600">لا توجد بيانات للفترة المحددة</p>
-                  </div>
+                  <EmptyState icon={CalendarDaysIcon} title="لا توجد بيانات للفترة المحددة" />
                 )}
               </div>
             )}
@@ -455,24 +363,19 @@ export default function AdvancedStatisticsPage() {
             {/* المقارنة الأسبوعية */}
             {activeTab === 'weekly' && (
               <div>
-                <h3 className="text-xl font-bold text-gray-800 mb-6">
-                  📊 المقارنة الأسبوعية
-                </h3>
+                <SectionTitle icon={ChartBarIcon} className="mb-2">المقارنة الأسبوعية</SectionTitle>
                 <p className="text-gray-600 mb-6">
                   مقارنة متوسطات الحضور والغياب بين الأسابيع المختلفة
                 </p>
                 
                 {trendsData.length > 0 ? (
                   <div className="space-y-6">
-                    <div className="bg-white border border-gray-200 rounded-lg p-6 shadow-sm">
+                    <Card>
                       <WeeklyComparisonChart data={trendsData} />
-                    </div>
+                    </Card>
                   </div>
                 ) : (
-                  <div className="text-center py-12">
-                    <div className="text-gray-400 text-6xl mb-4">📊</div>
-                    <p className="text-gray-600">لا توجد بيانات للفترة المحددة</p>
-                  </div>
+                  <EmptyState icon={ChartBarIcon} title="لا توجد بيانات للفترة المحددة" />
                 )}
               </div>
             )}
@@ -480,16 +383,14 @@ export default function AdvancedStatisticsPage() {
             {/* مقارنة الفصول */}
             {activeTab === 'comparison' && (user?.role === 'admin' || user?.role === 'serviceLeader') && (
               <div>
-                <h3 className="text-xl font-bold text-gray-800 mb-6">
-                  ⚖️ مقارنة معدلات الحضور بين الفصول
-                </h3>
+                <SectionTitle icon={ScaleIcon} className="mb-2">مقارنة معدلات الحضور بين الفصول</SectionTitle>
                 <p className="text-gray-600 mb-6">
                   رسم بياني شريطي يوضح معدل الحضور لكل فصل
                 </p>
                 
                 {classComparison.length > 0 ? (
                   <div className="space-y-6">
-                    <div className="bg-white border border-gray-200 rounded-lg p-6 shadow-sm">
+                    <Card>
                       <ClassComparisonBarChart 
                         data={classComparison.map(item => ({
                           className: item.className,
@@ -498,44 +399,41 @@ export default function AdvancedStatisticsPage() {
                           absentCount: item.absentCount,
                         }))} 
                       />
-                    </div>
+                    </Card>
 
                     {/* Summary Stats */}
                     <div className="grid grid-cols-1 md:grid-cols-4 gap-6">
-                      <div className="bg-blue-50 border border-blue-200 rounded-lg p-6">
-                        <div className="text-2xl font-bold text-blue-600">
+                      <div className="bg-primary-50 border border-primary-200 rounded-xl p-6">
+                        <div className="text-2xl font-bold text-primary-600">
                           {classComparison.length}
                         </div>
-                        <div className="text-sm text-blue-700">عدد الفصول</div>
+                        <div className="text-sm text-primary-700">عدد الفصول</div>
                       </div>
                       
-                      <div className="bg-green-50 border border-green-200 rounded-lg p-6">
+                      <div className="bg-green-50 border border-green-200 rounded-xl p-6">
                         <div className="text-2xl font-bold text-green-600">
                           {Math.round((classComparison.reduce((sum, item) => sum + item.attendanceRate, 0) / Math.max(classComparison.length, 1)) * 100) / 100}%
                         </div>
                         <div className="text-sm text-green-700">متوسط معدل الحضور</div>
                       </div>
                       
-                      <div className="bg-purple-50 border border-purple-200 rounded-lg p-6">
-                        <div className="text-2xl font-bold text-purple-600">
+                      <div className="bg-primary-50 border border-primary-200 rounded-xl p-6">
+                        <div className="text-2xl font-bold text-primary-600">
                           {classComparison.reduce((sum, item) => sum + item.presentCount, 0)}
                         </div>
-                        <div className="text-sm text-purple-700">إجمالي الحضور</div>
+                        <div className="text-sm text-primary-700">إجمالي الحضور</div>
                       </div>
 
-                      <div className="bg-orange-50 border border-orange-200 rounded-lg p-6">
-                        <div className="text-2xl font-bold text-orange-600">
+                      <div className="bg-amber-50 border border-amber-200 rounded-xl p-6">
+                        <div className="text-2xl font-bold text-amber-600">
                           {classComparison.reduce((sum, item) => sum + item.totalChildren, 0)}
                         </div>
-                        <div className="text-sm text-orange-700">إجمالي الأطفال</div>
+                        <div className="text-sm text-amber-700">إجمالي الأطفال</div>
                       </div>
                     </div>
                   </div>
                 ) : (
-                  <div className="text-center py-12">
-                    <div className="text-gray-400 text-6xl mb-4">⚖️</div>
-                    <p className="text-gray-600">لا توجد بيانات للمقارنة</p>
-                  </div>
+                  <EmptyState icon={ScaleIcon} title="لا توجد بيانات للمقارنة" />
                 )}
               </div>
             )}
@@ -543,24 +441,19 @@ export default function AdvancedStatisticsPage() {
             {/* التوزيع الإجمالي */}
             {activeTab === 'distribution' && (
               <div>
-                <h3 className="text-xl font-bold text-gray-800 mb-6">
-                  🎯 التوزيع الإجمالي للحضور والغياب
-                </h3>
+                <SectionTitle icon={ChartPieIcon} className="mb-2">التوزيع الإجمالي للحضور والغياب</SectionTitle>
                 <p className="text-gray-600 mb-6">
                   رسم دائري يوضح نسبة الحضور والغياب من الإجمالي
                 </p>
                 
                 {trendsData.length > 0 ? (
                   <div className="space-y-6">
-                    <div className="bg-white border border-gray-200 rounded-lg p-6 shadow-sm flex justify-center">
+                    <Card className="flex justify-center">
                       <AttendanceDistributionChart data={trendsData} />
-                    </div>
+                    </Card>
                   </div>
                 ) : (
-                  <div className="text-center py-12">
-                    <div className="text-gray-400 text-6xl mb-4">🎯</div>
-                    <p className="text-gray-600">لا توجد بيانات للفترة المحددة</p>
-                  </div>
+                  <EmptyState icon={ChartPieIcon} title="لا توجد بيانات للفترة المحددة" />
                 )}
               </div>
             )}
@@ -568,9 +461,7 @@ export default function AdvancedStatisticsPage() {
             {/* جدول المقارنة اليومية */}
             {activeTab === 'table' && (
               <div>
-                <h3 className="text-xl font-bold text-gray-800 mb-6">
-                  📋 جدول المقارنة اليومية للحضور والغياب
-                </h3>
+                <SectionTitle icon={TableCellsIcon} className="mb-2">جدول المقارنة اليومية للحضور والغياب</SectionTitle>
                 <p className="text-gray-600 mb-6">
                   عرض تفصيلي لكل يوم مع إمكانية المقارنة المباشرة بين الأيام
                 </p>
@@ -579,67 +470,64 @@ export default function AdvancedStatisticsPage() {
                   <div className="space-y-6">
                     {/* Summary Cards */}
                     <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
-                      <div className="bg-blue-50 border border-blue-200 rounded-lg p-4">
-                        <div className="text-sm text-blue-700 mb-1">عدد الأيام</div>
-                        <div className="text-2xl font-bold text-blue-600">{trendsData.length}</div>
+                      <div className="bg-primary-50 border border-primary-200 rounded-xl p-4">
+                        <div className="text-sm text-primary-700 mb-1">عدد الأيام</div>
+                        <div className="text-2xl font-bold text-primary-600">{trendsData.length}</div>
                       </div>
                       
-                      <div className="bg-green-50 border border-green-200 rounded-lg p-4">
+                      <div className="bg-green-50 border border-green-200 rounded-xl p-4">
                         <div className="text-sm text-green-700 mb-1">أعلى حضور في يوم</div>
                         <div className="text-2xl font-bold text-green-600">
                           {Math.max(...trendsData.map(d => d.present))}
                         </div>
                       </div>
                       
-                      <div className="bg-red-50 border border-red-200 rounded-lg p-4">
+                      <div className="bg-red-50 border border-red-200 rounded-xl p-4">
                         <div className="text-sm text-red-700 mb-1">أعلى غياب في يوم</div>
                         <div className="text-2xl font-bold text-red-600">
                           {Math.max(...trendsData.map(d => d.absent))}
                         </div>
                       </div>
                       
-                      <div className="bg-purple-50 border border-purple-200 rounded-lg p-4">
-                        <div className="text-sm text-purple-700 mb-1">متوسط الحضور يومياً</div>
-                        <div className="text-2xl font-bold text-purple-600">
+                      <div className="bg-primary-50 border border-primary-200 rounded-xl p-4">
+                        <div className="text-sm text-primary-700 mb-1">متوسط الحضور يومياً</div>
+                        <div className="text-2xl font-bold text-primary-600">
                           {Math.round(trendsData.reduce((sum, d) => sum + d.present, 0) / trendsData.length)}
                         </div>
                       </div>
                     </div>
 
                     {/* Detailed Table */}
-                    <div className="bg-white border border-gray-200 rounded-lg overflow-hidden shadow-sm">
-                      <div className="px-6 py-4 bg-gradient-to-r from-blue-500 to-blue-600 border-b border-blue-700">
-                        <h4 className="text-lg font-semibold text-white flex items-center">
-                          <span className="mr-2">📊</span>
-                          تفاصيل الحضور اليومي
-                        </h4>
+                    <Card padding="none" className="overflow-hidden">
+                      <div className="border-b border-gray-200 px-5 py-4 sm:px-6">
+                        <SectionTitle icon={TableCellsIcon}>تفاصيل الحضور اليومي</SectionTitle>
                       </div>
                       <div className="overflow-x-auto">
                         <table className="min-w-full divide-y divide-gray-200">
                           <thead className="bg-gray-50">
                             <tr>
-                              <th className="px-6 py-4 text-right text-xs font-bold text-gray-700 uppercase tracking-wider">
+                              <th className="px-6 py-4 text-right text-xs font-bold text-gray-700">
                                 #
                               </th>
-                              <th className="px-6 py-4 text-right text-xs font-bold text-gray-700 uppercase tracking-wider">
+                              <th className="px-6 py-4 text-right text-xs font-bold text-gray-700">
                                 التاريخ
                               </th>
-                              <th className="px-6 py-4 text-right text-xs font-bold text-gray-700 uppercase tracking-wider">
+                              <th className="px-6 py-4 text-right text-xs font-bold text-gray-700">
                                 اليوم
                               </th>
-                              <th className="px-6 py-4 text-right text-xs font-bold text-gray-700 uppercase tracking-wider bg-green-50">
+                              <th className="px-6 py-4 text-right text-xs font-bold text-gray-700 bg-green-50">
                                 الحاضرون
                               </th>
-                              <th className="px-6 py-4 text-right text-xs font-bold text-gray-700 uppercase tracking-wider bg-red-50">
+                              <th className="px-6 py-4 text-right text-xs font-bold text-gray-700 bg-red-50">
                                 الغائبون
                               </th>
-                              <th className="px-6 py-4 text-right text-xs font-bold text-gray-700 uppercase tracking-wider">
+                              <th className="px-6 py-4 text-right text-xs font-bold text-gray-700">
                                 الإجمالي
                               </th>
-                              <th className="px-6 py-4 text-right text-xs font-bold text-gray-700 uppercase tracking-wider bg-blue-50">
+                              <th className="px-6 py-4 text-right text-xs font-bold text-gray-700 bg-primary-50">
                                 معدل الحضور
                               </th>
-                              <th className="px-6 py-4 text-right text-xs font-bold text-gray-700 uppercase tracking-wider">
+                              <th className="px-6 py-4 text-right text-xs font-bold text-gray-700">
                                 الفرق عن المتوسط
                               </th>
                             </tr>
@@ -655,7 +543,7 @@ export default function AdvancedStatisticsPage() {
                               return (
                                 <tr 
                                   key={item.date} 
-                                  className={`${index % 2 === 0 ? 'bg-white' : 'bg-gray-50'} hover:bg-blue-50 transition-all duration-200`}
+                                  className={`${index % 2 === 0 ? 'bg-white' : 'bg-gray-50'} hover:bg-primary-50 transition-all duration-200`}
                                 >
                                   <td className="px-6 py-4 whitespace-nowrap text-sm font-bold text-gray-500">
                                     {index + 1}
@@ -668,33 +556,33 @@ export default function AdvancedStatisticsPage() {
                                     })}
                                   </td>
                                   <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-600">
-                                    <span className="inline-flex px-2 py-1 text-xs font-medium rounded-full bg-indigo-100 text-indigo-800">
+                                    <span className="inline-flex px-2 py-1 text-xs font-medium rounded-full bg-primary-100 text-primary-800">
                                       {dayName}
                                     </span>
                                   </td>
                                   <td className="px-6 py-4 whitespace-nowrap text-sm font-bold text-green-600 bg-green-50">
                                     <div className="flex items-center">
-                                      <span className="text-xl mr-2">✅</span>
+                                      <CheckCircleIcon className="ml-2 h-5 w-5" aria-hidden="true" />
                                       <span className="text-lg">{item.present}</span>
                                     </div>
                                   </td>
                                   <td className="px-6 py-4 whitespace-nowrap text-sm font-bold text-red-600 bg-red-50">
                                     <div className="flex items-center">
-                                      <span className="text-xl mr-2">❌</span>
+                                      <XCircleIcon className="ml-2 h-5 w-5" aria-hidden="true" />
                                       <span className="text-lg">{item.absent}</span>
                                     </div>
                                   </td>
                                   <td className="px-6 py-4 whitespace-nowrap text-sm font-bold text-gray-700">
                                     {item.total}
                                   </td>
-                                  <td className="px-6 py-4 whitespace-nowrap bg-blue-50">
+                                  <td className="px-6 py-4 whitespace-nowrap bg-primary-50">
                                     <div className="flex items-center space-x-2 space-x-reverse">
                                       <div className="flex-1">
                                         <div className="h-2 bg-gray-200 rounded-full overflow-hidden">
                                           <div 
                                             className={`h-full ${
                                               attendanceRate >= 80 ? 'bg-green-500' :
-                                              attendanceRate >= 60 ? 'bg-yellow-500' : 'bg-red-500'
+                                              attendanceRate >= 60 ? 'bg-amber-500' : 'bg-red-500'
                                             }`}
                                             style={{ width: `${attendanceRate}%` }}
                                           ></div>
@@ -702,7 +590,7 @@ export default function AdvancedStatisticsPage() {
                                       </div>
                                       <span className={`inline-flex px-3 py-1 text-xs font-bold rounded-full ${
                                         attendanceRate >= 80 ? 'bg-green-100 text-green-800' :
-                                        attendanceRate >= 60 ? 'bg-yellow-100 text-yellow-800' : 
+                                        attendanceRate >= 60 ? 'bg-amber-100 text-amber-800' : 
                                         'bg-red-100 text-red-800'
                                       }`}>
                                         {attendanceRate}%
@@ -712,17 +600,17 @@ export default function AdvancedStatisticsPage() {
                                   <td className="px-6 py-4 whitespace-nowrap text-sm font-semibold">
                                     {diff > 0 ? (
                                       <span className="inline-flex items-center px-2 py-1 rounded-full bg-green-100 text-green-800">
-                                        <span className="mr-1">↑</span>
+                                        <ArrowUpIcon className="ml-1 h-3.5 w-3.5" aria-hidden="true" />
                                         +{diff}
                                       </span>
                                     ) : diff < 0 ? (
                                       <span className="inline-flex items-center px-2 py-1 rounded-full bg-red-100 text-red-800">
-                                        <span className="mr-1">↓</span>
+                                        <ArrowDownIcon className="ml-1 h-3.5 w-3.5" aria-hidden="true" />
                                         {diff}
                                       </span>
                                     ) : (
                                       <span className="inline-flex items-center px-2 py-1 rounded-full bg-gray-100 text-gray-800">
-                                        <span className="mr-1">→</span>
+                                        <MinusIcon className="ml-1 h-3.5 w-3.5" aria-hidden="true" />
                                         0
                                       </span>
                                     )}
@@ -731,7 +619,7 @@ export default function AdvancedStatisticsPage() {
                               )
                             })}
                           </tbody>
-                          <tfoot className="bg-gradient-to-r from-blue-50 to-indigo-50">
+                          <tfoot className="bg-primary-50">
                             <tr>
                               <td colSpan={3} className="px-6 py-4 text-sm font-bold text-gray-700">
                                 الإجمالي الكلي
@@ -745,7 +633,7 @@ export default function AdvancedStatisticsPage() {
                               <td className="px-6 py-4 text-sm font-bold text-gray-700">
                                 {trendsData.reduce((sum, item) => sum + item.total, 0)}
                               </td>
-                              <td className="px-6 py-4 text-sm font-bold text-blue-700 bg-blue-100">
+                              <td className="px-6 py-4 text-sm font-bold text-primary-700 bg-primary-100">
                                 {trendsData.length > 0 ? 
                                   Math.round((trendsData.reduce((sum, item) => 
                                     sum + (item.total > 0 ? (item.present / item.total) * 100 : 0), 0
@@ -756,16 +644,13 @@ export default function AdvancedStatisticsPage() {
                           </tfoot>
                         </table>
                       </div>
-                    </div>
+                    </Card>
 
                     {/* Statistics Summary */}
-                    <div className="bg-gradient-to-r from-blue-50 to-indigo-50 border border-blue-200 rounded-lg p-6">
-                      <h4 className="text-lg font-bold text-gray-800 mb-4 flex items-center">
-                        <span className="mr-2">📈</span>
-                        ملخص الإحصائيات
-                      </h4>
+                    <div className="rounded-2xl bg-primary-50 p-5 sm:p-6">
+                      <SectionTitle icon={ArrowTrendingUpIcon} className="mb-4">ملخص الإحصائيات</SectionTitle>
                       <div className="grid grid-cols-1 md:grid-cols-3 gap-4 text-sm">
-                        <div className="bg-white rounded-lg p-4 shadow-sm">
+                        <Card padding="sm">
                           <div className="text-gray-600 mb-1">أفضل يوم حضور</div>
                           <div className="font-bold text-green-600 text-lg">
                             {(() => {
@@ -782,9 +667,9 @@ export default function AdvancedStatisticsPage() {
                           <div className="text-xs text-gray-500 mt-1">
                             {Math.max(...trendsData.map(d => d.present))} حاضر
                           </div>
-                        </div>
+                        </Card>
                         
-                        <div className="bg-white rounded-lg p-4 shadow-sm">
+                        <Card padding="sm">
                           <div className="text-gray-600 mb-1">أسوأ يوم حضور</div>
                           <div className="font-bold text-red-600 text-lg">
                             {(() => {
@@ -801,32 +686,28 @@ export default function AdvancedStatisticsPage() {
                           <div className="text-xs text-gray-500 mt-1">
                             {Math.min(...trendsData.map(d => d.present))} حاضر
                           </div>
-                        </div>
+                        </Card>
                         
-                        <div className="bg-white rounded-lg p-4 shadow-sm">
+                        <Card padding="sm">
                           <div className="text-gray-600 mb-1">الفرق بين الأفضل والأسوأ</div>
-                          <div className="font-bold text-purple-600 text-lg">
+                          <div className="font-bold text-primary-600 text-lg">
                             {Math.max(...trendsData.map(d => d.present)) - Math.min(...trendsData.map(d => d.present))}
                           </div>
                           <div className="text-xs text-gray-500 mt-1">
                             تفاوت في الحضور
                           </div>
-                        </div>
+                        </Card>
                       </div>
                     </div>
                   </div>
                 ) : (
-                  <div className="text-center py-12">
-                    <div className="text-gray-400 text-6xl mb-4">📋</div>
-                    <p className="text-gray-600">لا توجد بيانات للفترة المحددة</p>
-                    <p className="text-sm text-gray-500 mt-2">جرب تغيير الفترة الزمنية أو الفصل المحدد</p>
-                  </div>
+                  <EmptyState icon={TableCellsIcon} title="لا توجد بيانات للفترة المحددة">جرب تغيير الفترة الزمنية أو الفصل المحدد</EmptyState>
                 )}
               </div>
             )}
           </div>
-        </div>
-      </div>
+        </Card>
+      </main>
     </div>
   )
 }

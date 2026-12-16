@@ -2,16 +2,22 @@
 
 export const dynamic = 'force-dynamic'
 
-
-
-
 import { useState, useEffect } from 'react'
 import { useAuth } from '@/context/AuthContextSimple'
 import { useRouter } from 'next/navigation'
 import { api } from '@/services/api'
-import PageBackButton from '@/components/ui/PageBackButton'
 import useSWR from 'swr'
 import { PageLoader } from '@/components/ui/Loader'
+import {
+  ArrowPathIcon,
+  ChartBarIcon,
+  CheckCircleIcon,
+  UserGroupIcon,
+  XCircleIcon,
+} from '@heroicons/react/24/outline'
+import PageHeader from '@/components/ui/PageHeader'
+import Button from '@/components/ui/Button'
+import Card, { StatCard } from '@/components/ui/Card'
 
 interface AttendanceStats {
   totalChildren: number
@@ -57,22 +63,20 @@ export default function StatisticsPage() {
     { shouldRetryOnError: false, revalidateOnMount: true, dedupingInterval: 0 }
   )
 
-  if (error) return <div className="p-6 text-center" role="alert">تعذر تحميل الإحصائيات. <button onClick={() => mutate()}>إعادة المحاولة</button></div>
+  if (error) return <div className="p-6 text-center" role="alert">تعذر تحميل الإحصائيات. <Button variant="secondary" size="sm" className="mr-2" icon={ArrowPathIcon} onClick={() => mutate()}>إعادة المحاولة</Button></div>
   if (!stats) {
     return <PageLoader message="جاري تحميل الإحصائيات..." />
   }
 
   const { weeklyStats: weeklyData, classStats } = stats
   return (
-    <div className="p-6" dir="rtl">
-      <div className="mb-6">
-        <PageBackButton className="mb-3" />
-        <h1 className="text-3xl font-bold text-gray-900 text-right">الإحصائيات</h1>
-        <p className="text-gray-600 text-right mt-2">تقارير الحضور والإحصائيات العامة</p>
-      </div>
+    <div className="min-h-screen bg-gray-50" dir="rtl">
+      <PageHeader title="الإحصائيات" subtitle="تقارير الحضور والإحصائيات العامة" icon={ChartBarIcon} />
+
+      <main className="page-main">
 
       {/* Date and Class Selection */}
-      <div className="bg-white p-6 rounded-lg shadow mb-8">
+      <Card className="mb-8">
         <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
           <div>
             <label className="block text-sm font-medium text-gray-700 mb-2 text-right">
@@ -82,7 +86,7 @@ export default function StatisticsPage() {
               type="date"
               value={selectedDate || stats.date}
               onChange={(e) => setSelectedDate(e.target.value)}
-              className="border border-gray-300 rounded-lg px-3 py-2 text-right w-full"
+              className="input-field"
               title="اختر التاريخ"
               placeholder="اختر التاريخ"
             />
@@ -97,7 +101,7 @@ export default function StatisticsPage() {
               <select
                 value={selectedClass}
                 onChange={(e) => setSelectedClass(e.target.value)}
-                className="border border-gray-300 rounded-lg px-3 py-2 text-right w-full"
+                className="input-field"
               >
                 <option value="">جميع الفصول</option>
                 {stats.classes.map(c => <option key={c._id} value={c._id}>{c.name}</option>)}
@@ -111,67 +115,35 @@ export default function StatisticsPage() {
               <label className="block text-sm font-medium text-gray-700 mb-2 text-right">
                 الفصل المخصص
               </label>
-              <div className="border border-gray-300 rounded-lg px-3 py-2 bg-gray-50 text-right">
+              <div className="border border-gray-300 rounded-xl px-3 py-2 bg-gray-50 text-right">
                 {user.assignedClass.name}
               </div>
             </div>
           )}
         </div>
-      </div>
+      </Card>
 
       {/* Overall Statistics */}
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-8">
-        <div className="bg-white p-6 rounded-lg shadow">
-          <div className="text-center">
-            <div className="w-12 h-12 bg-blue-500 rounded-lg flex items-center justify-center mx-auto mb-4">
-              <span className="text-white text-xl">👥</span>
-            </div>
-            <div className="text-2xl font-bold text-gray-900">{stats.totalChildren}</div>
-            <div className="text-sm text-gray-600">إجمالي الأطفال</div>
-          </div>
-        </div>
+      <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4 mb-8">
+        <StatCard icon={UserGroupIcon} tone="primary" label="إجمالي الأطفال" value={stats.totalChildren} />
 
-        <div className="bg-white p-6 rounded-lg shadow">
-          <div className="text-center">
-            <div className="w-12 h-12 bg-green-500 rounded-lg flex items-center justify-center mx-auto mb-4">
-              <span className="text-white text-xl">✅</span>
-            </div>
-            <div className="text-2xl font-bold text-gray-900">{stats.presentToday}</div>
-            <div className="text-sm text-gray-600">الحاضرون اليوم</div>
-          </div>
-        </div>
+        <StatCard icon={CheckCircleIcon} tone="success" label="الحاضرون اليوم" value={stats.presentToday} />
 
-        <div className="bg-white p-6 rounded-lg shadow">
-          <div className="text-center">
-            <div className="w-12 h-12 bg-red-500 rounded-lg flex items-center justify-center mx-auto mb-4">
-              <span className="text-white text-xl">❌</span>
-            </div>
-            <div className="text-2xl font-bold text-gray-900">{stats.absentToday}</div>
-            <div className="text-sm text-gray-600">الغائبون اليوم</div>
-          </div>
-        </div>
+        <StatCard icon={XCircleIcon} tone="danger" label="الغائبون اليوم" value={stats.absentToday} />
 
-        <div className="bg-white p-6 rounded-lg shadow">
-          <div className="text-center">
-            <div className="w-12 h-12 bg-purple-500 rounded-lg flex items-center justify-center mx-auto mb-4">
-              <span className="text-white text-xl">📊</span>
-            </div>
-            <div className="text-2xl font-bold text-gray-900">{stats.attendanceRate.toFixed(1)}%</div>
-            <div className="text-sm text-gray-600">معدل الحضور</div>
-          </div>
-        </div>
+        <StatCard icon={ChartBarIcon} tone="primary" label="معدل الحضور" value={<>{stats.attendanceRate.toFixed(1)}%</>} />
       </div>
 
       {/* Weekly Attendance Chart */}
       {weeklyData.length > 0 && (
-        <div className="bg-white p-6 rounded-lg shadow mb-8">
+        <Card className="mb-8">
           <h2 className="text-xl font-bold text-gray-900 mb-4 text-right">الحضور الأسبوعي (آخر 4 جمعات)</h2>
           <div className="flex items-end justify-between gap-4 h-40">
             {weeklyData.map((week, index) => (
               <div key={index} className="flex-1 flex flex-col items-center">
                 <div className="text-sm font-medium text-gray-700 mb-2">{week.present}</div>
                 <div 
-                  className="w-full bg-blue-500 rounded-t-lg min-h-[10px] flex items-end justify-center transition-all duration-300"
+                  className="w-full bg-primary-500 rounded-t-lg min-h-[10px] flex items-end justify-center transition-all duration-300"
                   style={{ height: `${(week.rate / 100) * 120}px` }}
                 >
                 </div>
@@ -182,16 +154,16 @@ export default function StatisticsPage() {
               </div>
             ))}
           </div>
-        </div>
+        </Card>
       )}
 
       {/* Consecutive Absent Children */}
       {stats.consecutiveAbsent && stats.consecutiveAbsent.length > 0 && (
-        <div className="bg-white p-6 rounded-lg shadow mb-8">
+        <Card className="mb-8">
           <h2 className="text-xl font-bold text-gray-900 mb-4 text-right">الأطفال المتغيبون باستمرار</h2>
           <div className="space-y-3">
             {stats.consecutiveAbsent.slice(0, 10).map((child: any, index: number) => (
-              <div key={index} className="flex items-center justify-between p-3 bg-red-50 rounded-lg">
+              <div key={index} className="flex items-center justify-between p-3 bg-red-50 rounded-xl">
                 <div className="flex items-center gap-3">
                   <div className="w-8 h-8 bg-red-500 rounded-full flex items-center justify-center text-white text-sm">
                     {child.consecutiveAbsences || 0}
@@ -212,11 +184,11 @@ export default function StatisticsPage() {
               </div>
             ))}
           </div>
-        </div>
+        </Card>
       )}
 
       {/* Attendance Rate Chart */}
-      <div className="bg-white p-6 rounded-lg shadow mb-8">
+      <Card className="mb-8">
         <h2 className="text-xl font-bold text-gray-900 mb-4 text-right">معدل الحضور العام</h2>
         <div className="w-full bg-gray-200 rounded-full h-4">
           <div 
@@ -229,10 +201,10 @@ export default function StatisticsPage() {
           <span className="font-medium">{stats.attendanceRate.toFixed(1)}%</span>
           <span>100%</span>
         </div>
-      </div>
+      </Card>
 
       {/* Class Statistics */}
-      <div className="bg-white rounded-lg shadow overflow-hidden">
+      <Card padding="none" className="overflow-hidden">
         <div className="px-6 py-4 bg-gray-50 border-b">
           <h2 className="text-xl font-bold text-gray-900 text-right">إحصائيات الفصول</h2>
         </div>
@@ -240,19 +212,19 @@ export default function StatisticsPage() {
           <table className="min-w-full divide-y divide-gray-200">
             <thead className="bg-gray-50">
               <tr>
-                <th className="px-6 py-3 text-right text-xs font-medium text-gray-500 uppercase tracking-wider">
+                <th className="px-6 py-3 text-right text-xs font-medium text-gray-500">
                   اسم الفصل
                 </th>
-                <th className="px-6 py-3 text-right text-xs font-medium text-gray-500 uppercase tracking-wider">
+                <th className="px-6 py-3 text-right text-xs font-medium text-gray-500">
                   إجمالي الأطفال
                 </th>
-                <th className="px-6 py-3 text-right text-xs font-medium text-gray-500 uppercase tracking-wider">
+                <th className="px-6 py-3 text-right text-xs font-medium text-gray-500">
                   الحاضرون
                 </th>
-                <th className="px-6 py-3 text-right text-xs font-medium text-gray-500 uppercase tracking-wider">
+                <th className="px-6 py-3 text-right text-xs font-medium text-gray-500">
                   معدل الحضور
                 </th>
-                <th className="px-6 py-3 text-right text-xs font-medium text-gray-500 uppercase tracking-wider">
+                <th className="px-6 py-3 text-right text-xs font-medium text-gray-500">
                   التقدم
                 </th>
               </tr>
@@ -280,7 +252,7 @@ export default function StatisticsPage() {
                       classItem.attendanceRate >= 80 
                         ? 'bg-green-100 text-green-800' 
                         : classItem.attendanceRate >= 60
-                        ? 'bg-yellow-100 text-yellow-800'
+                        ? 'bg-amber-100 text-amber-800'
                         : 'bg-red-100 text-red-800'
                     }`}>
                       {classItem.attendanceRate.toFixed(1)}%
@@ -293,7 +265,7 @@ export default function StatisticsPage() {
                           classItem.attendanceRate >= 80 
                             ? 'bg-green-500' 
                             : classItem.attendanceRate >= 60
-                            ? 'bg-yellow-500'
+                            ? 'bg-amber-500'
                             : 'bg-red-500'
                         }`}
                         style={{ width: `${classItem.attendanceRate}%` }}
@@ -311,12 +283,12 @@ export default function StatisticsPage() {
             <p className="text-gray-500">لا توجد بيانات إحصائية متاحة</p>
           </div>
         )}
-      </div>
+      </Card>
 
       {/* Summary Cards - لأمين الخدمة فقط */}
       {(user?.role === 'admin' || user?.role === 'serviceLeader') && classStats.length > 0 && (
         <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mt-8">
-          <div className="bg-green-50 p-6 rounded-lg border border-green-200">
+          <div className="bg-green-50 p-6 rounded-xl border border-green-200">
             <div className="text-center">
               <div className="text-2xl font-bold text-green-600 mb-2">
                 {classStats.filter(c => c.attendanceRate >= 80).length}
@@ -325,16 +297,16 @@ export default function StatisticsPage() {
             </div>
           </div>
 
-          <div className="bg-yellow-50 p-6 rounded-lg border border-yellow-200">
+          <div className="bg-amber-50 p-6 rounded-xl border border-amber-200">
             <div className="text-center">
-              <div className="text-2xl font-bold text-yellow-600 mb-2">
+              <div className="text-2xl font-bold text-amber-600 mb-2">
                 {classStats.filter(c => c.attendanceRate >= 60 && c.attendanceRate < 80).length}
               </div>
-              <div className="text-sm text-yellow-700">فصول بحضور متوسط (60-80%)</div>
+              <div className="text-sm text-amber-700">فصول بحضور متوسط (60-80%)</div>
             </div>
           </div>
 
-          <div className="bg-red-50 p-6 rounded-lg border border-red-200">
+          <div className="bg-red-50 p-6 rounded-xl border border-red-200">
             <div className="text-center">
               <div className="text-2xl font-bold text-red-600 mb-2">
                 {classStats.filter(c => c.attendanceRate < 60).length}
@@ -344,6 +316,7 @@ export default function StatisticsPage() {
           </div>
         </div>
       )}
+      </main>
     </div>
   )
 }

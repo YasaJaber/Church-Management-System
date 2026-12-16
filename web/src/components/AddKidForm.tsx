@@ -2,15 +2,11 @@
 
 import { useState, useRef } from 'react'
 import { toast } from 'react-hot-toast'
-import {
-  CameraIcon,
-  PhotoIcon,
-  XMarkIcon,
-  ArrowUpTrayIcon,
-} from '@heroicons/react/24/outline'
 import { ButtonLoader } from '@/components/ui/Loader'
 import { usePhotoPicker } from '@/hooks/usePhotoPicker'
 import { kidsAPI } from '@/services/api'
+import { ArrowUpTrayIcon, CameraIcon, PhotoIcon, XMarkIcon } from '@heroicons/react/24/outline'
+import Button from '@/components/ui/Button'
 
 interface AddKidFormProps {
   onSuccess?: (kid: any) => void
@@ -88,7 +84,7 @@ export default function AddKidForm({ onSuccess, onCancel }: AddKidFormProps) {
             <img
               src={imagePreview}
               alt="معاينة الصورة"
-              className="w-32 h-32 object-cover rounded-lg border-2 border-gray-200 shadow-sm"
+              className="w-32 h-32 object-cover rounded-xl border-2 border-gray-200 shadow-sm"
             />
             <button
               type="button"
@@ -105,7 +101,7 @@ export default function AddKidForm({ onSuccess, onCancel }: AddKidFormProps) {
             <button
               type="button"
               onClick={() => cameraInputRef.current?.click()}
-              className="flex-1 flex items-center justify-center gap-2 px-4 py-3 border-2 border-dashed border-gray-300 rounded-lg hover:border-blue-400 hover:bg-blue-50 transition-colors"
+              className="flex-1 flex items-center justify-center gap-2 px-4 py-3 border-2 border-dashed border-gray-300 rounded-xl hover:border-primary-400 hover:bg-primary-50 transition-colors"
             >
               <CameraIcon className="w-6 h-6 text-gray-500" />
               <span className="text-gray-600">التقاط صورة</span>
@@ -115,7 +111,7 @@ export default function AddKidForm({ onSuccess, onCancel }: AddKidFormProps) {
             <button
               type="button"
               onClick={() => fileInputRef.current?.click()}
-              className="flex-1 flex items-center justify-center gap-2 px-4 py-3 border-2 border-dashed border-gray-300 rounded-lg hover:border-blue-400 hover:bg-blue-50 transition-colors"
+              className="flex-1 flex items-center justify-center gap-2 px-4 py-3 border-2 border-dashed border-gray-300 rounded-xl hover:border-primary-400 hover:bg-primary-50 transition-colors"
             >
               <PhotoIcon className="w-6 h-6 text-gray-500" />
               <span className="text-gray-600">اختيار من المعرض</span>
@@ -155,7 +151,7 @@ export default function AddKidForm({ onSuccess, onCancel }: AddKidFormProps) {
           required
           value={formData.name}
           onChange={(e) => setFormData({ ...formData, name: e.target.value })}
-          className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+          className="input-field"
           placeholder="أدخل اسم الطفل"
           disabled={isUploading}
         />
@@ -175,7 +171,7 @@ export default function AddKidForm({ onSuccess, onCancel }: AddKidFormProps) {
               setFormData({ ...formData, phone: cleanedPhone })
             }
           }}
-          className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+          className="input-field"
           placeholder="رقم الهاتف (اختياري)"
           maxLength={20}
           disabled={isUploading}
@@ -194,7 +190,7 @@ export default function AddKidForm({ onSuccess, onCancel }: AddKidFormProps) {
               setFormData({ ...formData, notes: e.target.value })
             }
           }}
-          className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent resize-none"
+          className="input-field resize-none"
           rows={3}
           placeholder="أي ملاحظات إضافية (اختياري)"
           maxLength={500}
@@ -210,20 +206,11 @@ export default function AddKidForm({ onSuccess, onCancel }: AddKidFormProps) {
       {/* Action Buttons */}
       <div className="flex justify-end gap-3 pt-4 border-t">
         {onCancel && (
-          <button
-            type="button"
-            onClick={onCancel}
-            className="px-6 py-2 text-gray-700 bg-gray-100 rounded-lg hover:bg-gray-200 transition-colors"
-            disabled={isUploading}
-          >
+          <Button variant="secondary" type="button" onClick={onCancel} disabled={isUploading}>
             إلغاء
-          </button>
+          </Button>
         )}
-        <button
-          type="submit"
-          disabled={isUploading || isCompressing}
-          className="px-6 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-2"
-        >
+        <Button type="submit" disabled={isUploading || isCompressing}>
           {isUploading ? (
             <ButtonLoader>جاري الرفع...</ButtonLoader>
           ) : isCompressing ? (
@@ -234,7 +221,7 @@ export default function AddKidForm({ onSuccess, onCancel }: AddKidFormProps) {
               <span>إضافة الطفل</span>
             </>
           )}
-        </button>
+        </Button>
       </div>
     </form>
   )

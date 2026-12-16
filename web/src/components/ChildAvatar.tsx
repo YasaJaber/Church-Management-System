@@ -1,8 +1,8 @@
 'use client'
 
 import { useState } from 'react'
-import { EyeIcon, UserIcon } from '@heroicons/react/24/outline'
 import ImageModal from './ImageModal'
+import { EyeIcon, UserIcon } from '@heroicons/react/24/outline'
 
 const sizes = {
   sm: { box: 'w-10 h-10', icon: 'w-5 h-5' },
@@ -25,7 +25,7 @@ export default function ChildAvatar({
   image,
   size = 'md',
   border = 'border-2 border-gray-200',
-  placeholder = 'bg-gradient-to-br from-blue-100 to-blue-200 text-blue-500',
+  placeholder = 'bg-gradient-to-br from-primary-100 to-primary-200 text-primary-500',
 }: Props) {
   const [open, setOpen] = useState(false)
   const { box, icon } = sizes[size]
@@ -43,7 +43,7 @@ export default function ChildAvatar({
       <button
         type="button"
         onClick={() => setOpen(true)}
-        className={`${box} group/avatar relative flex-shrink-0 rounded-full cursor-zoom-in focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500`}
+        className={`${box} group/avatar relative flex-shrink-0 rounded-full cursor-zoom-in focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-500`}
         title="تكبير الصورة"
         aria-label={`تكبير صورة ${name}`}
       >
@@ -53,7 +53,7 @@ export default function ChildAvatar({
           className={`${box} ${border} rounded-full object-cover`}
           loading="lazy"
         />
-        <span className="absolute -bottom-1 -right-1 bg-blue-600 rounded-full p-1 shadow-md transition-colors group-hover/avatar:bg-blue-700">
+        <span className="absolute -bottom-1 -right-1 bg-primary-600 rounded-full p-1 shadow-md transition-colors group-hover/avatar:bg-primary-700">
           <EyeIcon className="w-3 h-3 text-white" />
         </span>
       </button>

@@ -24,6 +24,8 @@ export default function ImageModal({
   const handleKeyDown = useCallback(
     (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
+        // Tells a dialog behind the photo that this press was for the photo.
+        e.preventDefault()
         onClose()
       }
     },
@@ -64,8 +66,9 @@ export default function ImageModal({
         {/* Close button */}
         <button
           onClick={onClose}
-          className="absolute top-4 right-4 z-10 p-2 bg-white bg-opacity-20 hover:bg-opacity-30 rounded-full transition-colors"
+          className="absolute top-4 right-4 z-10 p-2 bg-white/20 hover:bg-white/30 rounded-full transition-colors"
           title="إغلاق"
+          aria-label="إغلاق"
         >
           <XMarkIcon className="w-6 h-6 text-white" />
         </button>
@@ -78,14 +81,14 @@ export default function ImageModal({
           <img
             src={imageUrl}
             alt={displayName}
-            className="max-w-full max-h-[90vh] object-contain rounded-lg shadow-2xl"
+            className="max-w-full max-h-[90vh] object-contain rounded-xl shadow-2xl"
             loading="lazy"
           />
         </div>
 
         {/* Caption */}
         {displayName && (
-          <div className="absolute bottom-4 left-1/2 transform -translate-x-1/2 bg-black bg-opacity-60 text-white px-4 py-2 rounded-lg">
+          <div className="absolute bottom-4 left-1/2 transform -translate-x-1/2 bg-black bg-opacity-60 text-white px-4 py-2 rounded-xl">
             {displayName}
           </div>
         )}

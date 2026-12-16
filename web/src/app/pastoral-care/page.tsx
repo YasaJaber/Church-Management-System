@@ -2,29 +2,26 @@
 
 export const dynamic = 'force-dynamic'
 
-
-
-
 import { useState, useEffect } from 'react'
 import { pastoralCareAPI } from '@/services/api'
 import { useAuth } from '@/context/AuthContextSimple'
 import { useRouter } from 'next/navigation'
 import { toast } from 'react-hot-toast'
-import PageBackButton from '@/components/ui/PageBackButton'
-import {
-  PhoneIcon,
-  CheckCircleIcon,
-  XMarkIcon,
-  UserGroupIcon,
-  CalendarDaysIcon,
-  ClockIcon,
-  ExclamationTriangleIcon,
-  FunnelIcon,
-  MagnifyingGlassIcon,
-  ArrowPathIcon
-} from '@heroicons/react/24/outline'
 import { PageLoader } from '@/components/ui/Loader'
 import ChildAvatar from '@/components/ChildAvatar'
+import {
+  ArrowPathIcon,
+  CalendarDaysIcon,
+  CheckCircleIcon,
+  ClockIcon,
+  ExclamationTriangleIcon,
+  MagnifyingGlassIcon,
+  PhoneIcon,
+  UserGroupIcon,
+} from '@heroicons/react/24/outline'
+import PageHeader from '@/components/ui/PageHeader'
+import Button from '@/components/ui/Button'
+import Card, { StatCard } from '@/components/ui/Card'
 
 interface AbsentChild {
   _id: string
@@ -202,46 +199,26 @@ export default function PastoralCarePage() {
   return (
     <div className="min-h-screen bg-gray-50">
       {/* Header */}
-      <header className="bg-white shadow-sm border-b">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="flex justify-between items-center h-16">
-            <div className="flex items-center min-w-0 flex-1">
-              <PageBackButton className="ml-4" />
-              <h1 className="text-lg sm:text-xl font-semibold text-gray-900 truncate">
-                الافتقاد
-                {user?.assignedClass && (
-                  <span className="text-blue-600 font-medium text-base"> - {user.assignedClass.name}</span>
-                )}
-              </h1>
-            </div>
-            <div className="flex items-center gap-2 sm:gap-4">
-              <button
-                onClick={loadAbsentChildren}
-                className="flex items-center px-2 sm:px-3 py-2 bg-blue-100 text-blue-700 rounded-md hover:bg-blue-200 transition-colors text-sm whitespace-nowrap"
-                title="تحديث القائمة"
-              >
-                <ArrowPathIcon className="w-4 h-4 ml-1" />
-                <span className="hidden sm:inline">تحديث</span>
-              </button>
-              <div className="flex items-center">
-                <UserGroupIcon className="w-5 h-5 sm:w-6 sm:h-6 text-orange-600 ml-1 sm:ml-2" />
-                <span className="text-sm text-gray-600">
-                  {quickStats.total} طفل يحتاج افتقاد
-                </span>
-              </div>
-            </div>
-          </div>
-        </div>
-      </header>
+      <PageHeader
+        title="الافتقاد"
+        icon={PhoneIcon}
+        className={user?.assignedClass?.name}
+        meta={`${quickStats.total} طفل يحتاج افتقاد`}
+        actions={
+          <Button variant="onDark" size="sm" icon={ArrowPathIcon} onClick={loadAbsentChildren} title="تحديث القائمة" aria-label="تحديث القائمة">
+            <span className="hidden sm:inline">تحديث</span>
+          </Button>
+        }
+      />
 
       {/* Main Content */}
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6">
+      <main className="page-main">
         {/* Last Absent Date Info */}
         {lastAbsentDate && (
-          <div className="mb-6 bg-blue-50 border border-blue-200 rounded-lg p-4">
+          <div className="mb-6 bg-primary-50 border border-primary-200 rounded-xl p-4">
             <div className="flex items-center">
-              <CalendarDaysIcon className="w-5 h-5 text-blue-600 ml-2" />
-              <p className="text-blue-800 font-medium">
+              <CalendarDaysIcon className="w-5 h-5 text-primary-600 ml-2" />
+              <p className="text-primary-800 font-medium">
                 آخر موعد حضور: {new Date(lastAbsentDate).toLocaleDateString('ar-EG', {
                   weekday: 'long',
                   year: 'numeric',
@@ -254,58 +231,18 @@ export default function PastoralCarePage() {
         )}
 
         {/* Stats Cards */}
-        <div className="grid grid-cols-1 md:grid-cols-4 gap-4 mb-6">
-          <div className="bg-white p-4 rounded-lg shadow">
-            <div className="flex items-center">
-              <div className="bg-red-100 p-3 rounded-full">
-                <ExclamationTriangleIcon className="w-6 h-6 text-red-600" />
-              </div>
-              <div className="mr-4">
-                <p className="text-sm text-gray-600">إجمالي الغياب</p>
-                <p className="text-2xl font-bold text-red-700">{totalStats.totalAbsent}</p>
-              </div>
-            </div>
-          </div>
+        <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4 mb-6">
+          <StatCard icon={ExclamationTriangleIcon} tone="danger" label="إجمالي الغياب" value={totalStats.totalAbsent} />
 
-          <div className="bg-white p-4 rounded-lg shadow">
-            <div className="flex items-center">
-              <div className="bg-orange-100 p-3 rounded-full">
-                <UserGroupIcon className="w-6 h-6 text-orange-600" />
-              </div>
-              <div className="mr-4">
-                <p className="text-sm text-gray-600">يحتاج افتقاد</p>
-                <p className="text-2xl font-bold text-orange-700">{quickStats.total}</p>
-              </div>
-            </div>
-          </div>
+          <StatCard icon={UserGroupIcon} tone="warning" label="يحتاج افتقاد" value={quickStats.total} />
 
-          <div className="bg-white p-4 rounded-lg shadow">
-            <div className="flex items-center">
-              <div className="bg-green-100 p-3 rounded-full">
-                <CheckCircleIcon className="w-6 h-6 text-green-600" />
-              </div>
-              <div className="mr-4">
-                <p className="text-sm text-gray-600">تم الاتصال</p>
-                <p className="text-2xl font-bold text-green-700">{quickStats.called}</p>
-              </div>
-            </div>
-          </div>
+          <StatCard icon={CheckCircleIcon} tone="success" label="تم الاتصال" value={quickStats.called} />
 
-          <div className="bg-white p-4 rounded-lg shadow">
-            <div className="flex items-center">
-              <div className="bg-yellow-100 p-3 rounded-full">
-                <PhoneIcon className="w-6 h-6 text-yellow-600" />
-              </div>
-              <div className="mr-4">
-                <p className="text-sm text-gray-600">لم يتم الاتصال</p>
-                <p className="text-2xl font-bold text-yellow-700">{quickStats.notCalled}</p>
-              </div>
-            </div>
-          </div>
+          <StatCard icon={PhoneIcon} tone="warning" label="لم يتم الاتصال" value={quickStats.notCalled} />
         </div>
 
         {/* Filters */}
-        <div className="bg-white p-4 rounded-lg shadow mb-6">
+        <Card padding="sm" className="mb-6">
           <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
             <div className="relative">
               <MagnifyingGlassIcon className="w-5 h-5 absolute right-3 top-3 text-gray-400" />
@@ -314,7 +251,7 @@ export default function PastoralCarePage() {
                 placeholder="البحث عن طفل أو ولي أمر..."
                 value={searchTerm}
                 onChange={(e) => setSearchTerm(e.target.value)}
-                className="w-full pl-3 pr-10 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
+                className="input-field pr-10"
               />
             </div>
 
@@ -322,7 +259,7 @@ export default function PastoralCarePage() {
               <select
                 value={classFilter}
                 onChange={(e) => setClassFilter(e.target.value)}
-                className="w-full py-2 px-3 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
+                className="input-field"
                 aria-label="فلتر حسب الفصل"
               >
                 <option value="all">جميع الفصول</option>
@@ -336,7 +273,7 @@ export default function PastoralCarePage() {
               <select
                 value={statusFilter}
                 onChange={(e) => setStatusFilter(e.target.value)}
-                className="w-full py-2 px-3 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
+                className="input-field"
                 aria-label="فلتر حسب حالة الاتصال"
               >
                 <option value="all">جميع الحالات</option>
@@ -345,10 +282,10 @@ export default function PastoralCarePage() {
               </select>
             </div>
           </div>
-        </div>
+        </Card>
 
         {/* Children List */}
-        <div className="bg-white rounded-lg shadow overflow-hidden">
+        <Card padding="none" className="overflow-hidden">
           {filteredChildren.length === 0 ? (
             <div className="text-center py-12">
               <div className="w-16 h-16 bg-gray-100 rounded-full flex items-center justify-center mx-auto mb-4">
@@ -365,10 +302,10 @@ export default function PastoralCarePage() {
             <div className="divide-y divide-gray-200">
               {filteredChildren.map((child) => (
                 <div key={child._id} className="p-4 hover:bg-gray-50 transition-colors">
-                  <div className="flex items-center justify-between">
-                    <div className="flex items-center gap-4 flex-1">
+                  <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between sm:gap-4">
+                    <div className="flex min-w-0 flex-1 items-center gap-4">
                       {/* Child Image */}
-                      <ChildAvatar name={child.name} image={child.image} size="lg" placeholder="bg-gradient-to-br from-orange-100 to-orange-200 text-orange-500" />
+                      <ChildAvatar name={child.name} image={child.image} size="lg" placeholder="bg-gradient-to-br from-amber-100 to-amber-200 text-amber-500" />
 
                       {/* Child Info */}
                       <div className="flex-1">
@@ -390,7 +327,7 @@ export default function PastoralCarePage() {
                           <span>ولي الأمر: {child.parentName}</span>
                         </div>
                         <div className="flex items-center">
-                          <span className="w-2 h-2 bg-blue-500 rounded-full ml-2"></span>
+                          <span className="w-2 h-2 bg-primary-500 rounded-full ml-2"></span>
                           <span>الفصل: {child.className}</span>
                         </div>
                         {child.phone && (
@@ -423,42 +360,35 @@ export default function PastoralCarePage() {
                     </div>
                     </div>
 
-                    <div className="flex items-center gap-2 mr-4">
+                    <div className="flex items-center gap-2">
                       {/* زر الاتصال */}
-                      <button
+                      <Button
+                        variant="softSuccess"
+                        size="sm"
+                        className="flex-1 sm:flex-none"
+                        icon={PhoneIcon}
                         onClick={() => handlePhoneCall(child)}
                         disabled={!child.phone}
-                        className={`flex items-center px-3 py-2 rounded-md text-sm font-medium transition-colors ${
-                          child.phone
-                            ? 'bg-green-100 text-green-700 hover:bg-green-200'
-                            : 'bg-gray-100 text-gray-400 cursor-not-allowed'
-                        }`}
                         title={child.phone ? `اتصال بـ ${child.phone}` : 'لا يوجد رقم هاتف'}
                       >
-                        <PhoneIcon className="w-4 h-4 ml-1" />
                         اتصال
-                      </button>
+                      </Button>
 
                       {/* زر الإزالة من القائمة */}
-                      <button
-                        onClick={() => handleRemoveFromList(child)}
-                        className="flex items-center px-3 py-2 bg-blue-100 text-blue-700 rounded-md hover:bg-blue-200 transition-colors text-sm font-medium"
-                        title="تم الانتهاء من الافتقاد"
-                      >
-                        <CheckCircleIcon className="w-4 h-4 ml-1" />
+                      <Button variant="soft" size="sm" className="flex-1 sm:flex-none" icon={CheckCircleIcon} onClick={() => handleRemoveFromList(child)} title="تم الانتهاء من الافتقاد">
                         تم
-                      </button>
+                      </Button>
                     </div>
                   </div>
                 </div>
               ))}
             </div>
           )}
-        </div>
+        </Card>
 
         {/* Summary at bottom */}
         {filteredChildren.length > 0 && (
-          <div className="mt-6 bg-gray-50 border rounded-lg p-4">
+          <div className="mt-6 bg-gray-50 border rounded-xl p-4">
             <div className="flex items-center justify-between text-sm text-gray-600">
               <span>
                 عرض {filteredChildren.length} من {absentChildren.length} طفل
@@ -469,7 +399,7 @@ export default function PastoralCarePage() {
             </div>
           </div>
         )}
-      </div>
+      </main>
     </div>
   )
 }

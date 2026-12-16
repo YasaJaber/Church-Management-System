@@ -3,6 +3,7 @@
 import { useRef } from 'react'
 import { QRCodeCanvas } from 'qrcode.react'
 import { ArrowDownTrayIcon, QrCodeIcon } from '@heroicons/react/24/outline'
+import Button from '@/components/ui/Button'
 
 interface Props {
   childId: string
@@ -44,7 +45,7 @@ export default function ChildQr({ childId, name, className }: Props) {
   return (
     <div className="flex flex-col items-center gap-3 flex-shrink-0">
       {/* Always black on white: scanners cannot read an inverted code in dark mode. */}
-      <div ref={box} className="rounded-lg border border-gray-200 overflow-hidden">
+      <div ref={box} className="rounded-xl border border-gray-200 overflow-hidden">
         <QRCodeCanvas
           value={link}
           size={540}
@@ -59,14 +60,10 @@ export default function ChildQr({ childId, name, className }: Props) {
         <QrCodeIcon className="w-4 h-4 ml-1" />
         امسح الرمز لفتح بطاقة الطفل
       </p>
-      <button
-        type="button"
-        onClick={download}
-        className="flex items-center px-3 py-1 bg-blue-100 text-blue-700 rounded-md hover:bg-blue-200 transition-colors text-sm"
-      >
-        <ArrowDownTrayIcon className="w-4 h-4 ml-1" />
+      <Button variant="soft" size="sm" type="button" onClick={download}>
+        <ArrowDownTrayIcon className="w-4 h-4" />
         تحميل الـ QR
-      </button>
+      </Button>
     </div>
   )
 }

@@ -2,29 +2,26 @@
 
 export const dynamic = 'force-dynamic'
 
-
-
-
 import { useState, useEffect } from 'react'
 import { useAuth } from '@/context/AuthContextSimple'
 import { useRouter } from 'next/navigation'
 import { toast } from 'react-hot-toast'
-import PageBackButton from '@/components/ui/PageBackButton'
-import { 
-  CheckCircleIcon, 
-  XCircleIcon,
-  ChartBarIcon,
-  UserGroupIcon,
-  ClockIcon,
-  MagnifyingGlassIcon,
-  UserIcon,
-  PhoneIcon,
-  ExclamationTriangleIcon,
-  EyeIcon,
-  CalendarDaysIcon
-} from '@heroicons/react/24/outline'
 import { PageLoader, SectionLoader } from '@/components/ui/Loader'
 import { servantsAPI } from '@/services/api'
+import {
+  ChartBarIcon,
+  CheckCircleIcon,
+  DocumentTextIcon,
+  ExclamationTriangleIcon,
+  MagnifyingGlassIcon,
+  PhoneIcon,
+  UserGroupIcon,
+  UserIcon,
+} from '@heroicons/react/24/outline'
+import PageHeader from '@/components/ui/PageHeader'
+import { buttonClass } from '@/components/ui/Button'
+import Card, { IconText } from '@/components/ui/Card'
+import Modal from '@/components/ui/Modal'
 
 interface Servant {
   _id: string
@@ -216,55 +213,37 @@ export default function ServantsTrackingPage() {
   return (
     <div className="min-h-screen bg-gray-50" dir="rtl">
       {/* Header */}
-      <header className="bg-white shadow-sm border-b">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="flex justify-between items-center h-16">
-            <div className="flex items-center min-w-0 flex-1">
-              <PageBackButton className="ml-4" />
-              <h1 className="text-lg sm:text-xl font-semibold text-gray-900 truncate">
-                <span className="hidden sm:inline">إحصائيات ومتابعة الخدام</span>
-                <span className="sm:hidden">متابعة الخدام</span>
-              </h1>
-            </div>
-            <div className="flex items-center space-x-2 sm:space-x-4 space-x-reverse">
-              <div className="text-sm text-gray-600 hidden sm:flex items-center">
-                <ClockIcon className="w-4 h-4 inline ml-1" />
-                {new Date().toLocaleTimeString('ar-EG')}
-              </div>
-            </div>
-          </div>
-        </div>
-      </header>
+      <PageHeader title="إحصائيات ومتابعة الخدام" icon={ChartBarIcon} meta={new Date().toLocaleTimeString('ar-EG')} />
 
       {/* Main Content */}
-      <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+      <main className="page-main">
         {/* General Statistics */}
         {generalStats && (
-          <div className="bg-white p-6 rounded-lg shadow mb-6">
+          <Card className="mb-6">
             <h2 className="text-lg font-medium text-gray-900 mb-4">الإحصائيات العامة</h2>
             <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
-              <div className="text-center p-4 bg-blue-50 rounded-lg">
-                <div className="text-2xl font-bold text-blue-600">{generalStats.totalServants}</div>
+              <div className="text-center p-4 bg-primary-50 rounded-xl">
+                <div className="text-2xl font-bold text-primary-600">{generalStats.totalServants}</div>
                 <div className="text-sm text-gray-600">إجمالي الخدام</div>
               </div>
-              <div className="text-center p-4 bg-green-50 rounded-lg">
+              <div className="text-center p-4 bg-green-50 rounded-xl">
                 <div className="text-2xl font-bold text-green-600">{generalStats.presentToday}</div>
                 <div className="text-sm text-gray-600">حاضرون اليوم</div>
               </div>
-              <div className="text-center p-4 bg-yellow-50 rounded-lg">
-                <div className="text-2xl font-bold text-yellow-600">{generalStats.attendanceRate}%</div>
+              <div className="text-center p-4 bg-amber-50 rounded-xl">
+                <div className="text-2xl font-bold text-amber-600">{generalStats.attendanceRate}%</div>
                 <div className="text-sm text-gray-600">نسبة الحضور العامة</div>
               </div>
-              <div className="text-center p-4 bg-red-50 rounded-lg">
+              <div className="text-center p-4 bg-red-50 rounded-xl">
                 <div className="text-2xl font-bold text-red-600">{generalStats.servantsNeedingFollowUp}</div>
                 <div className="text-sm text-gray-600">يحتاجون متابعة</div>
               </div>
             </div>
-          </div>
+          </Card>
         )}
 
         {/* قسم الافتقاد */}
-        <div className="bg-white p-6 rounded-lg shadow mb-6">
+        <Card className="mb-6">
           <div className="flex items-center justify-between mb-4">
             <h2 className="text-lg font-medium text-gray-900">قائمة الافتقاد</h2>
             <button
@@ -274,7 +253,7 @@ export default function ServantsTrackingPage() {
                   loadFollowUpList()
                 }
               }}
-              className={`px-4 py-2 rounded-lg transition-colors flex items-center gap-2 ${
+              className={`px-4 py-2 rounded-xl transition-colors flex items-center gap-2 ${
                 showFollowUpSection 
                   ? 'bg-red-600 text-white' 
                   : 'bg-red-100 text-red-700 hover:bg-red-200'
@@ -293,8 +272,8 @@ export default function ServantsTrackingPage() {
           </div>
 
           {showFollowUpSection && (
-            <div className="bg-red-50 rounded-lg p-4 border-2 border-red-200">
-              <div className="mb-4 p-3 bg-red-100 rounded-lg border border-red-300">
+            <div className="bg-red-50 rounded-xl p-4 border-2 border-red-200">
+              <div className="mb-4 p-3 bg-red-100 rounded-xl border border-red-300">
                 <p className="text-red-800 text-sm">
                   <strong>معايير الافتقاد:</strong> الخدام الذين لديهم 3 غيابات متتالية أو أكثر في أيام الجمعة
                 </p>
@@ -311,7 +290,7 @@ export default function ServantsTrackingPage() {
               ) : (
                 <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
                   {servantsNeedingFollowUp.map((servant: ServantNeedingFollowUp) => (
-                    <div key={servant._id} className="bg-white rounded-lg border-2 border-red-300 p-4 shadow-md">
+                    <div key={servant._id} className="bg-white rounded-xl border-2 border-red-300 p-4 shadow-md">
                       <div className="flex items-center mb-3">
                         <div className="p-2 rounded-full bg-red-100 ml-3">
                           <UserIcon className="h-5 w-5 text-red-600" />
@@ -328,7 +307,7 @@ export default function ServantsTrackingPage() {
                         <div className="mb-3">
                           <a 
                             href={`tel:${servant.phone}`}
-                            className="flex items-center gap-2 text-blue-600 hover:text-blue-800 transition-colors"
+                            className="flex items-center gap-2 text-primary-600 hover:text-primary-800 transition-colors"
                           >
                             <PhoneIcon className="w-4 h-4" />
                             <span className="text-sm">{servant.phone}</span>
@@ -339,13 +318,13 @@ export default function ServantsTrackingPage() {
                       <div className="flex gap-2">
                         <a 
                           href={`tel:${servant.phone || ''}`}
-                          className="flex-1 bg-green-600 text-white px-3 py-2 rounded-lg hover:bg-green-700 transition-colors text-center text-sm"
+                          className={buttonClass({ variant: 'success', size: 'sm', className: 'flex-1' })}
                         >
                           اتصال
                         </a>
                         <a 
                           href={`sms:${servant.phone || ''}`}
-                          className="flex-1 bg-blue-600 text-white px-3 py-2 rounded-lg hover:bg-blue-700 transition-colors text-center text-sm"
+                          className={buttonClass({ size: 'sm', className: 'flex-1' })}
                         >
                           رسالة
                         </a>
@@ -362,7 +341,7 @@ export default function ServantsTrackingPage() {
               )}
             </div>
           )}
-        </div>
+        </Card>
 
         {/* Search */}
         <div className="mb-6">
@@ -371,7 +350,7 @@ export default function ServantsTrackingPage() {
             <input
               type="text"
               placeholder="البحث عن خادم..."
-              className="w-full pr-10 pl-4 py-3 border border-gray-300 rounded-lg text-right"
+              className="input-field pr-10"
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
             />
@@ -380,18 +359,18 @@ export default function ServantsTrackingPage() {
 
         {/* Servants List */}
         {loading ? (
-          <div className="bg-white rounded-lg shadow p-8">
+          <Card padding="lg">
             <SectionLoader message="جاري تحميل قائمة الخدام..." />
-          </div>
+          </Card>
         ) : filteredServants.length === 0 ? (
-          <div className="bg-white rounded-lg shadow p-8">
+          <Card padding="lg">
             <div className="text-center text-gray-500">
               <UserGroupIcon className="w-12 h-12 mx-auto mb-4 text-gray-300" />
               <p>لا توجد خدام مطابقة للبحث</p>
             </div>
-          </div>
+          </Card>
         ) : (
-          <div className="bg-white rounded-lg shadow overflow-hidden">
+          <Card padding="none" className="overflow-hidden">
             <div className="px-6 py-4 border-b border-gray-200">
               <h2 className="text-lg font-medium text-gray-900">
                 قائمة الخدام - اضغط على الاسم لعرض الإحصائيات
@@ -407,7 +386,7 @@ export default function ServantsTrackingPage() {
                 >
                   <div className="flex items-center">
                     <div className="flex-shrink-0">
-                      <div className="w-10 h-10 rounded-full flex items-center justify-center bg-blue-100 text-blue-600">
+                      <div className="w-10 h-10 rounded-full flex items-center justify-center bg-primary-100 text-primary-600">
                         {servant.name.charAt(0)}
                       </div>
                     </div>
@@ -421,74 +400,57 @@ export default function ServantsTrackingPage() {
                         </div>
                       )}
                       {servant.phone && (
-                        <div className="text-sm text-gray-500">
-                          📞 {servant.phone}
-                        </div>
+                        <div className="text-sm text-gray-500"><IconText icon={PhoneIcon}>{servant.phone}</IconText></div>
                       )}
                     </div>
                   </div>
 
                   <div className="flex items-center space-x-3 space-x-reverse">
-                    <span className="px-2 py-1 text-xs rounded-full bg-blue-100 text-blue-800">
+                    <span className="px-2 py-1 text-xs rounded-full bg-primary-100 text-primary-800">
                       عرض الإحصائيات
                     </span>
                     
                     {/* أيقونة الإحصائيات */}
-                    <div className="text-blue-600">
+                    <div className="text-primary-600">
                       <ChartBarIcon className="w-5 h-5" />
                     </div>
                   </div>
                 </div>
               ))}
             </div>
-          </div>
+          </Card>
         )}
       </main>
 
       {/* Statistics Modal */}
       {showStatsModal && selectedServant && (
-        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center p-4 z-50">
-          <div className="bg-white rounded-lg max-w-4xl w-full max-h-[90vh] overflow-y-auto">
-            <div className="sticky top-0 bg-white border-b px-6 py-4 flex items-center justify-between">
-              <h2 className="text-xl font-semibold text-gray-900">
-                إحصائيات الخادم: {selectedServant.name}
-              </h2>
-              <button
-                onClick={closeStatsModal}
-                className="text-gray-400 hover:text-gray-600"
-                title="إغلاق"
-              >
-                <XCircleIcon className="w-6 h-6" />
-              </button>
-            </div>
-
-            <div className="p-6">
+        <Modal open size="xl" title={`إحصائيات الخادم: ${selectedServant.name}`} onClose={closeStatsModal}>
               {statsLoading ? (
                 <SectionLoader message="جاري تحميل الإحصائيات..." />
               ) : servantStats ? (
                 <div className="space-y-6">
                   {/* Summary Statistics */}
                   <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
-                    <div className="bg-green-50 p-4 rounded-lg text-center">
+                    <div className="bg-green-50 p-4 rounded-xl text-center">
                       <div className="text-2xl font-bold text-green-600">
                         {servantStats.summary.presentCount}
                       </div>
                       <div className="text-sm text-gray-600">أيام الحضور</div>
                     </div>
-                    <div className="bg-red-50 p-4 rounded-lg text-center">
+                    <div className="bg-red-50 p-4 rounded-xl text-center">
                       <div className="text-2xl font-bold text-red-600">
                         {servantStats.summary.absentCount}
                       </div>
                       <div className="text-sm text-gray-600">أيام الغياب</div>
                     </div>
-                    <div className="bg-blue-50 p-4 rounded-lg text-center">
-                      <div className="text-2xl font-bold text-blue-600">
+                    <div className="bg-primary-50 p-4 rounded-xl text-center">
+                      <div className="text-2xl font-bold text-primary-600">
                         {servantStats.summary.attendanceRate}%
                       </div>
                       <div className="text-sm text-gray-600">نسبة الحضور</div>
                     </div>
-                    <div className="bg-purple-50 p-4 rounded-lg text-center">
-                      <div className="text-2xl font-bold text-purple-600">
+                    <div className="bg-primary-50 p-4 rounded-xl text-center">
+                      <div className="text-2xl font-bold text-primary-600">
                         {servantStats.summary.totalRecords}
                       </div>
                       <div className="text-sm text-gray-600">إجمالي السجلات</div>
@@ -497,7 +459,7 @@ export default function ServantsTrackingPage() {
 
                   {/* Current Streak Info */}
                   {servantStats.summary.currentStreak > 0 && (
-                    <div className={`p-4 rounded-lg border-l-4 ${
+                    <div className={`p-4 rounded-xl border-l-4 ${
                       servantStats.summary.currentStreakType === 'present' 
                         ? 'bg-green-50 border-green-500' 
                         : 'bg-red-50 border-red-500'
@@ -509,8 +471,8 @@ export default function ServantsTrackingPage() {
                             : 'text-red-800'
                         }`}>
                           {servantStats.summary.currentStreakType === 'present' 
-                            ? `🔥 مواظبة حالية: ${servantStats.summary.currentStreak} أسبوع متتالي` 
-                            : `⚠️ غياب حالي: ${servantStats.summary.currentStreak} أسبوع متتالي`
+                            ? `مواظبة حالية: ${servantStats.summary.currentStreak} أسبوع متتالي` 
+                            : `غياب حالي: ${servantStats.summary.currentStreak} أسبوع متتالي`
                           }
                         </div>
                       </div>
@@ -530,19 +492,19 @@ export default function ServantsTrackingPage() {
                         <table className="min-w-full divide-y divide-gray-200">
                           <thead className="bg-gray-50">
                             <tr>
-                              <th className="px-6 py-3 text-right text-xs font-medium text-gray-500 uppercase tracking-wider">
+                              <th className="px-6 py-3 text-right text-xs font-medium text-gray-500">
                                 الشهر
                               </th>
-                              <th className="px-6 py-3 text-right text-xs font-medium text-gray-500 uppercase tracking-wider">
+                              <th className="px-6 py-3 text-right text-xs font-medium text-gray-500">
                                 حاضر
                               </th>
-                              <th className="px-6 py-3 text-right text-xs font-medium text-gray-500 uppercase tracking-wider">
+                              <th className="px-6 py-3 text-right text-xs font-medium text-gray-500">
                                 غائب
                               </th>
-                              <th className="px-6 py-3 text-right text-xs font-medium text-gray-500 uppercase tracking-wider">
+                              <th className="px-6 py-3 text-right text-xs font-medium text-gray-500">
                                 المجموع
                               </th>
-                              <th className="px-6 py-3 text-right text-xs font-medium text-gray-500 uppercase tracking-wider">
+                              <th className="px-6 py-3 text-right text-xs font-medium text-gray-500">
                                 النسبة
                               </th>
                             </tr>
@@ -562,7 +524,7 @@ export default function ServantsTrackingPage() {
                                 <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
                                   {month.total}
                                 </td>
-                                <td className="px-6 py-4 whitespace-nowrap text-sm text-blue-600">
+                                <td className="px-6 py-4 whitespace-nowrap text-sm text-primary-600">
                                   {month.rate}
                                 </td>
                               </tr>
@@ -579,12 +541,12 @@ export default function ServantsTrackingPage() {
                       <h3 className="text-lg font-medium text-gray-900 mb-4">النشاط الأخير</h3>
                       <div className="space-y-2">
                         {servantStats.recentActivity.slice(0, 10).map((activity, index) => (
-                          <div key={index} className="py-2 px-4 bg-gray-50 rounded-lg">
+                          <div key={index} className="py-2 px-4 bg-gray-50 rounded-xl">
                             <div className="flex items-center justify-between">
                               <div className="flex items-center">
                                 <div className={`w-3 h-3 rounded-full ml-3 ${
                                   activity.status === 'present' ? 'bg-green-500' : 
-                                  activity.status === 'late' ? 'bg-yellow-500' : 'bg-red-500'
+                                  activity.status === 'late' ? 'bg-amber-500' : 'bg-red-500'
                                 }`}></div>
                                 <span className="text-sm text-gray-900">
                                   {activity.dayName} - {new Date(activity.date).toLocaleDateString('ar-EG')}
@@ -592,16 +554,14 @@ export default function ServantsTrackingPage() {
                               </div>
                               <span className={`text-sm font-medium ${
                                 activity.status === 'present' ? 'text-green-600' : 
-                                activity.status === 'late' ? 'text-yellow-600' : 'text-red-600'
+                                activity.status === 'late' ? 'text-amber-600' : 'text-red-600'
                               }`}>
                                 {activity.status === 'present' ? 'حاضر' : 
                                  activity.status === 'late' ? 'متأخر' : 'غائب'}
                               </span>
                             </div>
                             {activity.notes && (
-                              <div className="mt-2 text-xs text-gray-500 pr-6">
-                                📝 {activity.notes}
-                              </div>
+                              <div className="mt-2 text-xs text-gray-500 pr-6"><IconText icon={DocumentTextIcon}>{activity.notes}</IconText></div>
                             )}
                           </div>
                         ))}
@@ -614,9 +574,7 @@ export default function ServantsTrackingPage() {
                   <p className="text-gray-500">لا توجد إحصائيات متاحة لهذا الخادم</p>
                 </div>
               )}
-            </div>
-          </div>
-        </div>
+            </Modal>
       )}
     </div>
   )

@@ -2,29 +2,32 @@
 
 export const dynamic = 'force-dynamic'
 
-
-
-
 import { useState, useEffect, useRef } from 'react'
 import { useAuth } from '@/context/AuthContextSimple'
 import { useRouter } from 'next/navigation'
 import { toast } from 'react-hot-toast'
-import PageBackButton from '@/components/ui/PageBackButton'
-import {
-  CheckCircleIcon,
-  XCircleIcon,
-  CalendarIcon,
-  UserGroupIcon,
-  ClockIcon,
-  DocumentCheckIcon,
-  MagnifyingGlassIcon,
-  XMarkIcon
-} from '@heroicons/react/24/outline'
 import { ButtonLoader, PageLoader, SectionLoader } from '@/components/ui/Loader'
 import AttendanceModal from '@/components/AttendanceModal'
 import ChildAvatar from '@/components/ChildAvatar'
 import { useAttendanceSync, type SavedAttendance, type Status } from './useAttendanceSync'
 import { classesAPI, attendanceAPI } from '@/services/api'
+import {
+  CalendarIcon,
+  ChatBubbleLeftEllipsisIcon,
+  CheckCircleIcon,
+  ClipboardDocumentCheckIcon,
+  DocumentCheckIcon,
+  ExclamationTriangleIcon,
+  MagnifyingGlassIcon,
+  TrashIcon,
+  UserGroupIcon,
+  XCircleIcon,
+  XMarkIcon,
+} from '@heroicons/react/24/outline'
+import PageHeader from '@/components/ui/PageHeader'
+import Button from '@/components/ui/Button'
+import Card, { IconText } from '@/components/ui/Card'
+import Modal from '@/components/ui/Modal'
 
 interface Child {
   _id: string
@@ -417,16 +420,16 @@ export default function AttendancePage() {
     const pending = sync.pending.length
     if (!batchMode && !pending) return null
     return (
-      <section className="mb-6 rounded-lg border border-blue-200 bg-blue-50 p-4">
+      <section className="mb-6 rounded-xl border border-primary-200 bg-primary-50 p-4">
         {batchMode && (
           <div className="flex items-center justify-between gap-2">
-            <h3 className="flex items-center gap-2 font-semibold text-blue-900">
+            <h3 className="flex items-center gap-2 font-semibold text-primary-900">
               <DocumentCheckIcon className="h-5 w-5" />
               التسجيل الجماعي
             </h3>
-            <button onClick={finishBatch} className="rounded-md bg-white px-3 py-2 text-sm text-blue-800 border border-blue-200">
+            <Button variant="secondary" size="sm" className="border-primary-200" onClick={finishBatch}>
               إنهاء التسجيل
-            </button>
+            </Button>
           </div>
         )}
         <div role="status" className="my-2 text-sm leading-6">
@@ -460,16 +463,12 @@ export default function AttendancePage() {
         ))}
         {batchMode && (
           <div className="flex flex-wrap gap-2">
-            <button onClick={() => markChildren(children, 'present')}
-              disabled={loading}
-              className="px-3 py-2 bg-green-100 text-green-800 rounded-md text-sm hover:bg-green-200">
+            <Button variant="softSuccess" size="sm" onClick={() => markChildren(children, 'present')} disabled={loading}>
               تسجيل الكل حاضر
-            </button>
-            <button onClick={() => markChildren(children, 'absent')}
-              disabled={loading}
-              className="px-3 py-2 bg-red-100 text-red-800 rounded-md text-sm hover:bg-red-200">
+            </Button>
+            <Button variant="softDanger" size="sm" onClick={() => markChildren(children, 'absent')} disabled={loading}>
               تسجيل الكل غائب
-            </button>
+            </Button>
           </div>
         )}
       </section>
@@ -482,7 +481,7 @@ export default function AttendancePage() {
     const currentStatus = statusOf(child)
 
     return (
-      <div key={child._id} className="bg-white border rounded-lg p-4 shadow-sm">
+      <Card padding="sm" key={child._id}>
         <div className="flex items-center justify-between mb-3">
           <div className="flex items-center gap-3">
             {/* Child Image */}
@@ -525,7 +524,7 @@ export default function AttendancePage() {
             onChange={e => currentStatus && sync.enqueue([{ childId: child._id, status: currentStatus, notes: e.target.value }], 650)}
             aria-label={`ملاحظات ${child.name}`}
             placeholder={currentStatus ? 'ملاحظات...' : 'حدّد حاضر أو غائب الأول'}
-            className="w-full p-2 border border-gray-200 rounded-md text-sm resize-none"
+            className="input-field resize-none"
             rows={2}
           />
           <p className={`mt-1 text-xs ${pending?.error ? 'text-red-700' : pending ? 'text-amber-800' : currentStatus ? 'text-green-700' : 'text-gray-500'}`}>
@@ -534,7 +533,7 @@ export default function AttendancePage() {
               : currentStatus ? 'تم الحفظ على السيرفر' : 'لم يُسجل'}
           </p>
         </div>
-      </div>
+      </Card>
     );
   };
 
@@ -561,42 +560,29 @@ export default function AttendancePage() {
   return (
     <div className="min-h-screen bg-gray-50">
       {/* Header */}
-      <header className="bg-white shadow-sm border-b">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="flex justify-between items-center h-16">
-            <div className="flex items-center min-w-0 flex-1">
-              <PageBackButton className="ml-4" />
-              <h1 className="text-lg sm:text-xl font-semibold text-gray-900 truncate">
-                تسجيل الحضور
-                {user?.assignedClass && (
-                  <span className="text-blue-600 font-medium text-base"> - {user.assignedClass.name}</span>
-                )}
-              </h1>
-            </div>
-            <div className="flex items-center space-x-2 sm:space-x-4 space-x-reverse">
-              {!batchMode && (
-                <button
-                  onClick={() => setBatchMode(true)}
-                  disabled={loading || saving || !selectedClass || !selectedDate || !children.length}
-                  className="flex items-center gap-2 px-4 py-2 bg-blue-600 text-white rounded-md hover:bg-blue-700 transition-colors text-sm"
-                >
-                  <DocumentCheckIcon className="h-4 w-4" />
-                  التسجيل الجماعي
-                </button>
-              )}
-              <div className="text-sm text-gray-600 hidden sm:flex items-center">
-                <ClockIcon className="w-4 h-4 inline ml-1" />
-                {new Date().toLocaleTimeString('ar-EG')}
-              </div>
-            </div>
-          </div>
-        </div>
-      </header>
+      <PageHeader
+        title="تسجيل الحضور"
+        icon={ClipboardDocumentCheckIcon}
+        className={user?.assignedClass?.name}
+        meta={new Date().toLocaleTimeString('ar-EG')}
+        actions={!batchMode && (
+          <Button
+            variant="gold"
+            size="sm"
+            icon={DocumentCheckIcon}
+            onClick={() => setBatchMode(true)}
+            disabled={loading || saving || !selectedClass || !selectedDate || !children.length}
+          >
+            <span className="hidden sm:inline">التسجيل الجماعي</span>
+            <span className="sm:hidden">جماعي</span>
+          </Button>
+        )}
+      />
 
       {/* Main Content */}
-      <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+      <main className="page-main">
         {/* Controls */}
-        <div className="bg-white p-6 rounded-lg shadow mb-6">
+        <Card className="mb-6">
           <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-4">
             {/* Class Selection - مخفي للمدرسين */}
             {(user?.role === 'admin' || user?.role === 'serviceLeader') && (
@@ -651,35 +637,32 @@ export default function AttendancePage() {
             </div>
 
             {!batchMode && <div className="flex items-end">
-              <button
+              <Button
+                variant="success"
+                className="w-full"
+                icon={saving ? undefined : CheckCircleIcon}
                 onClick={markAllPresent}
                 disabled={saving || loading || sync.current.size > 0 || !selectedDate || !selectedClass || children.length === 0}
-                className="btn-success w-full disabled:opacity-50"
               >
-                {saving ? (
-                  <ButtonLoader>جاري الحفظ...</ButtonLoader>
-                ) : (
-                  'تسجيل حضور الكل'
-                )}
-              </button>
+                {saving ? <ButtonLoader>جاري الحفظ...</ButtonLoader> : 'تسجيل حضور الكل'}
+              </Button>
             </div>}
           </div>
 
           {/* Delete Day Attendance Button */}
           {!batchMode && selectedClass && (presentCount > 0 || absentCount > 0) && (
             <div className="mt-4 pt-4 border-t border-gray-200">
-              <button
+              <Button
+                variant="softDanger"
+                className="w-full"
+                icon={TrashIcon}
                 onClick={() => setShowDeleteDayDialog(true)}
                 disabled={saving || deletingDay || sync.current.size > 0}
-                className="w-full px-4 py-2 bg-red-600 text-white rounded-md hover:bg-red-700 disabled:opacity-50 transition-colors font-medium flex items-center justify-center gap-2"
               >
-                <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor" className="w-5 h-5">
-                  <path strokeLinecap="round" strokeLinejoin="round" d="M12 9v3.75m-9.303 3.376c-.866 1.5.217 3.374 1.948 3.374h14.71c1.73 0 2.813-1.874 1.948-3.374L13.949 3.378c-.866-1.5-3.032-1.5-3.898 0L2.697 16.126zM12 15.75h.007v.008H12v-.008z" />
-                </svg>
                 مسح الحضور في هذا اليوم
-              </button>
+              </Button>
               <p className="text-xs text-red-600 text-center mt-2">
-                ⚠️ هذا الإجراء سيمسح كل سجلات الحضور في هذا التاريخ نهائياً
+                هذا الإجراء سيمسح كل سجلات الحضور في هذا التاريخ نهائياً
               </p>
             </div>
           )}
@@ -700,37 +683,37 @@ export default function AttendancePage() {
                 <div className="text-sm text-gray-600">لم يُسجل</div>
               </div>
               <div className="text-center">
-                <div className="text-2xl font-bold text-blue-600">{attendanceRate}%</div>
+                <div className="text-2xl font-bold text-primary-600">{attendanceRate}%</div>
                 <div className="text-sm text-gray-600">نسبة الحضور</div>
               </div>
             </div>
           )}
-        </div>
+        </Card>
 
         {/* Batch Controls */}
         {renderBatchControls()}
 
         {/* Children List */}
         {loading ? (
-          <div className="bg-white rounded-lg shadow p-8">
+          <Card padding="lg">
             <SectionLoader message="جاري تحميل قائمة الأطفال..." />
-          </div>
+          </Card>
         ) : !selectedClass ? (
-          <div className="bg-white rounded-lg shadow p-8">
+          <Card padding="lg">
             <div className="text-center text-gray-500">
               <UserGroupIcon className="w-12 h-12 mx-auto mb-4 text-gray-300" />
               <p>يرجى اختيار فصل لبدء تسجيل الحضور</p>
             </div>
-          </div>
+          </Card>
         ) : children.length === 0 ? (
-          <div className="bg-white rounded-lg shadow p-8">
+          <Card padding="lg">
             <div className="text-center text-gray-500">
               <UserGroupIcon className="w-12 h-12 mx-auto mb-4 text-gray-300" />
               <p>لا توجد أطفال مسجلين في هذا الفصل</p>
             </div>
-          </div>
+          </Card>
         ) : (
-          <div className="bg-white rounded-lg shadow overflow-hidden">
+          <Card padding="none" className="overflow-hidden">
             <div className="px-6 py-4 border-b border-gray-200">
               <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
                 <h2 className="text-lg font-medium text-gray-900">
@@ -744,7 +727,7 @@ export default function AttendancePage() {
                     value={searchQuery}
                     onChange={(e) => setSearchQuery(e.target.value)}
                     placeholder="ابحث عن طفل..."
-                    className="w-full sm:w-64 pl-8 pr-10 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent text-right"
+                    className="input-field sm:w-64 pl-8 pr-10"
                   />
                   {searchQuery && (
                     <button
@@ -814,7 +797,7 @@ export default function AttendancePage() {
                             }`}>
                             {child.isPresent ? 'حاضر' : 'غائب'}
                             {child.notes && (
-                              <span className="mr-1 text-gray-500" title={child.notes}>📝</span>
+                              <ChatBubbleLeftEllipsisIcon className="mr-1 inline h-3.5 w-3.5" title={child.notes} aria-label="توجد ملاحظة" />
                             )}
                           </span>
                         ) : (
@@ -824,21 +807,21 @@ export default function AttendancePage() {
                         )}
 
                         {/* زر تسجيل الحضور */}
-                        <button
+                        <Button
+                          size="sm"
                           onClick={() => openAttendanceModal(child)}
                           disabled={saving || sync.current.size > 0}
-                          className="px-3 py-1 text-sm bg-blue-600 text-white rounded-lg hover:bg-blue-700 disabled:opacity-50 transition-colors"
                           title="تسجيل الحضور"
                         >
                           {child.hasAttendanceRecord ? 'تعديل' : 'تسجيل'}
-                        </button>
+                        </Button>
                       </div>
                     </div>
                   ))
                 )}
               </div>
             )}
-          </div>
+          </Card>
         )}
       </main>
 
@@ -856,23 +839,21 @@ export default function AttendancePage() {
 
       {/* Delete Day Confirmation Dialog */}
       {showDeleteDayDialog && (
-        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
-          <div className="bg-white rounded-lg shadow-xl max-w-md w-full p-6">
-            <div className="flex items-center gap-3 mb-4">
-              <div className="flex-shrink-0 w-12 h-12 bg-red-100 rounded-full flex items-center justify-center">
-                <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={2} stroke="currentColor" className="w-6 h-6 text-red-600">
-                  <path strokeLinecap="round" strokeLinejoin="round" d="M12 9v3.75m-9.303 3.376c-.866 1.5.217 3.374 1.948 3.374h14.71c1.73 0 2.813-1.874 1.948-3.374L13.949 3.378c-.866-1.5-3.032-1.5-3.898 0L2.697 16.126zM12 15.75h.007v.008H12v-.008z" />
-                </svg>
-              </div>
-              <div>
-                <h3 className="text-lg font-bold text-gray-900">تأكيد مسح الحضور</h3>
-                <p className="text-sm text-gray-500">عملية لا يمكن التراجع عنها</p>
-              </div>
-            </div>
+        <Modal
+          open
+          title="تأكيد مسح الحضور"
+          description="عملية لا يمكن التراجع عنها"
+          busy={deletingDay}
+          onClose={() => {
+            setShowDeleteDayDialog(false)
+            setDeleteConfirmText('')
+          }}
+        >
+            
 
-            <div className="mb-4 p-4 bg-red-50 border border-red-200 rounded-md">
-              <p className="text-sm text-red-800 font-medium mb-2">
-                ⚠️ تحذير: هذا الإجراء خطير!
+            <div className="mb-4 p-4 bg-red-50 border border-red-200 rounded-xl">
+              <p className="mb-2 text-sm font-bold text-red-800">
+                <IconText icon={ExclamationTriangleIcon}>تحذير: هذا الإجراء خطير!</IconText>
               </p>
               <ul className="text-sm text-red-700 space-y-1 list-disc list-inside">
                 <li>سيتم مسح <strong>كل</strong> سجلات الحضور في التاريخ: <strong>{selectedDate}</strong></li>
@@ -891,41 +872,34 @@ export default function AttendancePage() {
                 value={deleteConfirmText}
                 onChange={(e) => setDeleteConfirmText(e.target.value)}
                 placeholder='اكتب "مسح" للتأكيد'
-                className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-red-500"
+                className="input-field"
                 disabled={deletingDay}
               />
             </div>
 
             <div className="flex gap-3">
-              <button
+              <Button
+                variant="secondary"
+                className="flex-1"
                 onClick={() => {
                   setShowDeleteDayDialog(false)
                   setDeleteConfirmText('')
                 }}
                 disabled={deletingDay}
-                className="flex-1 px-4 py-2 bg-gray-200 text-gray-700 rounded-md hover:bg-gray-300 disabled:opacity-50 transition-colors"
               >
                 إلغاء
-              </button>
-              <button
+              </Button>
+              <Button
+                variant="danger"
+                className="flex-1"
+                icon={deletingDay ? undefined : TrashIcon}
                 onClick={handleDeleteDayAttendance}
                 disabled={deletingDay || deleteConfirmText !== 'مسح'}
-                className="flex-1 px-4 py-2 bg-red-600 text-white rounded-md hover:bg-red-700 disabled:opacity-50 transition-colors font-bold flex items-center justify-center gap-2"
               >
-                {deletingDay ? (
-                  <ButtonLoader>جاري المسح...</ButtonLoader>
-                ) : (
-                  <>
-                    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor" className="w-5 h-5">
-                      <path strokeLinecap="round" strokeLinejoin="round" d="M14.74 9l-.346 9m-4.788 0L9.26 9m9.968-3.21c.342.052.682.107 1.022.166m-1.022-.165L18.16 19.673a2.25 2.25 0 01-2.244 2.077H8.084a2.25 2.25 0 01-2.244-2.077L4.772 5.79m14.456 0a48.108 48.108 0 00-3.478-.397m-12 .562c.34-.059.68-.114 1.022-.165m0 0a48.11 48.11 0 013.478-.397m7.5 0v-.916c0-1.18-.91-2.164-2.09-2.201a51.964 51.964 0 00-3.32 0c-1.18.037-2.09 1.022-2.09 2.201v.916m7.5 0a48.667 48.667 0 00-7.5 0" />
-                    </svg>
-                    مسح نهائياً
-                  </>
-                )}
-              </button>
+                {deletingDay ? <ButtonLoader>جاري المسح...</ButtonLoader> : 'مسح نهائياً'}
+              </Button>
             </div>
-          </div>
-        </div>
+          </Modal>
       )}
     </div>
   )

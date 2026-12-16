@@ -3,7 +3,6 @@ import './globals.css'
 import { AuthProvider } from '@/context/AuthContextSimple'
 import { NotificationProvider } from '@/context/NotificationContext'
 import { ThemeProvider } from '@/context/ThemeContext'
-import ThemeToggle from '@/components/ui/ThemeToggle'
 import ErrorBoundary from '@/components/ErrorBoundary'
 import { Toaster } from 'react-hot-toast'
 
@@ -47,7 +46,6 @@ export default function RootLayout({
             <AuthProvider>
               <NotificationProvider>
                 {children}
-                <ThemeToggle />
                 <Toaster 
                   position="top-center"
                   reverseOrder={false}
@@ -58,21 +56,23 @@ export default function RootLayout({
                     className: '',
                     duration: 4000,
                     style: {
-                      background: '#363636',
+                      background: '#14255a',
                       color: '#fff',
                       fontFamily: 'Tajawal',
+                      borderRadius: '14px',
+                      border: '1px solid #d4af37',
                       direction: 'rtl',
                     },
                     success: {
                       duration: 3000,
                       style: {
-                        background: '#10B981',
+                        background: '#15803d',
                       },
                     },
                     error: {
                       duration: 5000,
                       style: {
-                        background: '#EF4444',
+                        background: '#dc2626',
                       },
                     },
                   }}

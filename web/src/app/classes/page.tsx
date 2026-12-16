@@ -2,9 +2,6 @@
 
 export const dynamic = 'force-dynamic'
 
-
-
-
 import { useState, useEffect } from 'react'
 import { useAuth } from '@/context/AuthContextSimple'
 import { useRouter } from 'next/navigation'
@@ -13,8 +10,18 @@ import { useChildPages } from '@/hooks/useChildPages'
 import ChildAvatar from '@/components/ChildAvatar'
 import ChildPagination from '@/components/ui/ChildPagination'
 import { classesAPI } from '@/services/api'
-import PageBackButton from '@/components/ui/PageBackButton'
 import { PageLoader, SectionLoader } from '@/components/ui/Loader'
+import {
+  AcademicCapIcon,
+  EyeIcon,
+  PencilIcon,
+  PlusIcon,
+  TrashIcon,
+} from '@heroicons/react/24/outline'
+import PageHeader from '@/components/ui/PageHeader'
+import Button from '@/components/ui/Button'
+import Card from '@/components/ui/Card'
+import Modal from '@/components/ui/Modal'
 
 const stages: Record<string, string> = {
   Nursery: 'حضانة', Primary: 'ابتدائي', Preparatory: 'إعدادي', Secondary: 'ثانوي', Coaching: 'كوتشينج',
@@ -151,12 +158,10 @@ export default function ClassesPage() {
   }
 
   return (
-    <div className="p-6" dir="rtl">
-      <div className="mb-6">
-        <PageBackButton className="mb-3" />
-        <h1 className="text-3xl font-bold text-gray-900 text-right">إدارة الفصول</h1>
-        <p className="text-gray-600 text-right mt-2">تنظيم الفصول وإدارة توزيع الأطفال</p>
-      </div>
+    <div className="min-h-screen bg-gray-50" dir="rtl">
+      <PageHeader title="إدارة الفصول" subtitle="تنظيم الفصول وإدارة توزيع الأطفال" icon={AcademicCapIcon} />
+
+      <main className="page-main">
 
       {/* Search and Add Button */}
       <div className="flex flex-col sm:flex-row gap-4 mb-6">
@@ -164,22 +169,17 @@ export default function ClassesPage() {
           <input
             type="text"
             placeholder="البحث عن فصل..."
-            className="w-full p-3 border border-gray-300 rounded-lg text-right"
+            className="input-field"
             value={searchTerm}
             onChange={(e) => setSearchTerm(e.target.value)}
           />
         </div>
-        {canManage && <button
-          onClick={() => setShowAddModal(true)}
-          className="bg-blue-600 text-white px-6 py-3 rounded-lg hover:bg-blue-700 transition-colors"
-        >
-          إضافة فصل جديد
-        </button>}
+        {canManage && <Button icon={PlusIcon} onClick={() => setShowAddModal(true)}>إضافة فصل جديد</Button>}
       </div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-5">
         {/* Classes List */}
-        <div className="bg-white rounded-lg shadow overflow-hidden">
+        <Card padding="none" className="overflow-hidden lg:col-span-3">
           <div className="px-6 py-4 bg-gray-50 border-b">
             <h2 className="text-lg font-semibold text-gray-900">قائمة الفصول</h2>
           </div>
@@ -187,16 +187,16 @@ export default function ClassesPage() {
             <table className="min-w-full divide-y divide-gray-200">
               <thead className="bg-gray-50">
                 <tr>
-                  <th className="px-6 py-3 text-right text-xs font-medium text-gray-500 uppercase tracking-wider">
+                  <th className="px-6 py-3 text-right text-xs font-medium text-gray-500">
                     اسم الفصل
                   </th>
-                  <th className="px-6 py-3 text-right text-xs font-medium text-gray-500 uppercase tracking-wider">
+                  <th className="px-6 py-3 text-right text-xs font-medium text-gray-500">
                     المرحلة
                   </th>
-                  <th className="px-6 py-3 text-right text-xs font-medium text-gray-500 uppercase tracking-wider">
+                  <th className="px-6 py-3 text-right text-xs font-medium text-gray-500">
                     الحالة
                   </th>
-                  <th className="px-6 py-3 text-right text-xs font-medium text-gray-500 uppercase tracking-wider">
+                  <th className="px-6 py-3 text-right text-xs font-medium text-gray-500">
                     الإجراءات
                   </th>
                 </tr>
@@ -229,25 +229,10 @@ export default function ClassesPage() {
                       </span>
                     </td>
                     <td className="px-6 py-4 whitespace-nowrap text-right text-sm font-medium">
-                      <button
-                        onClick={() => viewClassDetails(classItem)}
-                        className="text-blue-600 hover:text-blue-900 ml-4"
-                      >
-                        عرض
-                      </button>
+                      <Button variant="soft" size="sm" className="ml-2" icon={EyeIcon} onClick={() => viewClassDetails(classItem)}>عرض</Button>
                       {canManage && <>
-                      <button
-                        onClick={() => openEditModal(classItem)}
-                        className="text-indigo-600 hover:text-indigo-900 ml-4"
-                      >
-                        تعديل
-                      </button>
-                      <button
-                        onClick={() => handleDeleteClass(classItem._id)}
-                        className="text-red-600 hover:text-red-900"
-                      >
-                        حذف
-                      </button>
+                      <Button variant="soft" size="sm" className="ml-2" icon={PencilIcon} onClick={() => openEditModal(classItem)}>تعديل</Button>
+                      <Button variant="softDanger" size="sm" icon={TrashIcon} onClick={() => handleDeleteClass(classItem._id)}>حذف</Button>
                       </>}
                     </td>
                   </tr>
@@ -261,10 +246,10 @@ export default function ClassesPage() {
               <p className="text-gray-500">لا توجد فصول مطابقة للبحث</p>
             </div>
           )}
-        </div>
+        </Card>
 
         {/* Class Details */}
-        <div className="bg-white rounded-lg shadow overflow-hidden">
+        <Card padding="none" className="overflow-hidden lg:col-span-2">
           <div className="px-6 py-4 bg-gray-50 border-b">
             <h2 className="text-lg font-semibold text-gray-900">
               {selectedClass ? `تفاصيل فصل: ${selectedClass.name}` : 'اختر فصلاً لعرض التفاصيل'}
@@ -275,7 +260,7 @@ export default function ClassesPage() {
             <div className="p-6">
               <div className="mb-4">
                 <h3 className="text-md font-medium text-gray-900 mb-2">معلومات الفصل</h3>
-                <div className="bg-gray-50 p-4 rounded-lg">
+                <div className="bg-gray-50 p-4 rounded-xl">
                   <p><strong>اسم الفصل:</strong> {selectedClass.name}</p>
                   <p><strong>المرحلة:</strong> {stages[selectedClass.stage]} · {selectedClass.grade}</p>
                   {selectedClass.servant && <p><strong>الخادم:</strong> {selectedClass.servant}</p>}
@@ -309,21 +294,18 @@ export default function ClassesPage() {
               <p className="text-gray-500">اختر فصلاً من القائمة لعرض التفاصيل</p>
             </div>
           )}
-        </div>
+        </Card>
       </div>
 
       {/* Class form */}
       {(showAddModal || editingClass) && (
-        <div className="fixed inset-0 bg-gray-600 bg-opacity-50 overflow-y-auto h-full w-full z-50">
-          <div className="relative top-20 mx-auto p-5 border w-96 shadow-lg rounded-md bg-white">
-            <div className="mt-3 text-center">
-              <h3 className="text-lg font-medium text-gray-900 mb-4">{editingClass ? 'تعديل بيانات الفصل' : 'إضافة فصل جديد'}</h3>
-              <form onSubmit={saveClass} className="space-y-4">
+        <Modal open title={editingClass ? 'تعديل بيانات الفصل' : 'إضافة فصل جديد'} onClose={closeForm} busy={saving}>
+          <form onSubmit={saveClass} className="space-y-4">
                 <div>
                   <input
                     type="text"
                     placeholder="اسم الفصل"
-                    className="w-full p-3 border border-gray-300 rounded-lg text-right"
+                    className="input-field"
                     value={formData.name}
                     onChange={(e) => setFormData({...formData, name: e.target.value})}
                     required
@@ -331,7 +313,7 @@ export default function ClassesPage() {
                 </div>
                 <div>
                   <select
-                    className="w-full p-3 border border-gray-300 rounded-lg text-right"
+                    className="input-field"
                     value={formData.stage} aria-label="المرحلة"
                     onChange={e => setFormData({ ...formData, stage: e.target.value })}
                     required
@@ -342,14 +324,14 @@ export default function ClassesPage() {
                 </div>
                 <div>
                   <input value={formData.grade} required maxLength={60} placeholder="الصف"
-                    className="w-full p-3 border border-gray-300 rounded-lg text-right"
+                    className="input-field"
                     onChange={e => setFormData({ ...formData, grade: e.target.value })} />
                 </div>
                 <div>
                   <input
                     type="text"
                     placeholder="اسم الخادم (اختياري)"
-                    className="w-full p-3 border border-gray-300 rounded-lg text-right"
+                    className="input-field"
                     value={formData.servant}
                     onChange={(e) => setFormData({...formData, servant: e.target.value})}
                   />
@@ -360,32 +342,23 @@ export default function ClassesPage() {
                       type="checkbox"
                       checked={formData.isActive}
                       onChange={(e) => setFormData({...formData, isActive: e.target.checked})}
-                      className="rounded border-gray-300 text-blue-600 shadow-sm focus:border-blue-300 focus:ring focus:ring-blue-200 focus:ring-opacity-50"
+                      className="rounded border-gray-300 text-primary-600 shadow-sm focus:border-primary-300 focus:ring focus:ring-primary-200 focus:ring-opacity-50"
                     />
                     <span className="mr-2 text-sm text-gray-900">فصل نشط</span>
                   </label>
                 </div>
                 <div className="flex gap-4">
-                  <button
-                    type="submit" disabled={saving}
-                    className="flex-1 bg-blue-600 text-white py-2 px-4 rounded-lg hover:bg-blue-700 transition-colors"
-                  >
+                  <Button className="flex-1" type="submit" disabled={saving}>
                     {editingClass ? 'حفظ التغييرات' : 'إضافة'}
-                  </button>
-                  <button
-                    type="button"
-                    onClick={closeForm} disabled={saving}
-                    className="flex-1 bg-gray-300 text-gray-700 py-2 px-4 rounded-lg hover:bg-gray-400 transition-colors"
-                  >
+                  </Button>
+                  <Button variant="secondary" className="flex-1" type="button" onClick={closeForm} disabled={saving}>
                     إلغاء
-                  </button>
+                  </Button>
                 </div>
               </form>
-            </div>
-          </div>
-        </div>
+        </Modal>
       )}
-
+      </main>
     </div>
   )
 }

@@ -2,17 +2,23 @@
 
 export const dynamic = 'force-dynamic'
 
-
-
-
 import { useState, useEffect, useCallback } from 'react'
 import { EnhancedStorage } from '@/utils/storage'
 import { useAuth } from '@/context/AuthContextSimple'
 import { useRouter } from 'next/navigation'
 import { api, classesAPI, API_BASE_URL } from '@/services/api'
 import ChildAvatar from '@/components/ChildAvatar'
-import PageBackButton from '@/components/ui/PageBackButton'
 import { ButtonLoader, PageLoader } from '@/components/ui/Loader'
+import {
+  ChartBarIcon,
+  GiftIcon,
+  StarIcon,
+  TrophyIcon,
+  XMarkIcon,
+} from '@heroicons/react/24/outline'
+import PageHeader from '@/components/ui/PageHeader'
+import Button from '@/components/ui/Button'
+import Card, { IconTile, StatCard, RankBadge } from '@/components/ui/Card'
 
 interface ConsecutiveChild {
   name: string
@@ -204,7 +210,7 @@ export default function ConsecutiveAttendancePage() {
       
       if (data.success) {
         // Show success message
-        alert(`🎁 ${data.message}`)
+        alert(`${data.message}`)
         
         // Refresh the data to show updated consecutive attendance
         const classIdToFetch = (user?.role === 'classTeacher' || user?.role === 'servant') && user?.assignedClass 
@@ -212,11 +218,11 @@ export default function ConsecutiveAttendancePage() {
           : selectedClass
         await fetchConsecutiveAttendance(classIdToFetch)
       } else {
-        alert(`❌ خطأ: ${data.error}`)
+        alert(`خطأ: ${data.error}`)
       }
     } catch (error: unknown) {
       console.error('Error delivering gift:', error)
-      alert(`❌ حدث خطأ في تسليم الهدية: ${error instanceof Error ? error.message : 'خطأ غير معروف'}`)
+      alert(`حدث خطأ في تسليم الهدية: ${error instanceof Error ? error.message : 'خطأ غير معروف'}`)
     } finally {
       setDeliveryLoading(null)
     }
@@ -234,9 +240,9 @@ export default function ConsecutiveAttendancePage() {
     
     // Confirm before reset
     const confirmed = window.confirm(
-      `⚠️ هل أنت متأكد من إعادة تعيين المواظبة لـ ${scopeText} بتاريخ ${formatDate(resetDate)}؟\n\n` +
+      `هل أنت متأكد من إعادة تعيين المواظبة لـ ${scopeText} بتاريخ ${formatDate(resetDate)}؟\n\n` +
       (isAllClasses 
-        ? '⚠️ تحذير: سيتم إعادة تعيين عداد الحضور المتتالي لجميع الأطفال في جميع الفصول!\n\n'
+        ? 'تحذير: سيتم إعادة تعيين عداد الحضور المتتالي لجميع الأطفال في جميع الفصول!\n\n'
         : 'سيتم إعادة تعيين عداد الحضور المتتالي لجميع الأطفال في الفصل وسيبدأ العد من جديد.\n\n'
       ) +
       'هذا الإجراء مناسب بعد توزيع الهدايا لبدء دورة مواظبة جديدة.'
@@ -277,7 +283,7 @@ export default function ConsecutiveAttendancePage() {
       const data = await response.json()
       
       if (data.success) {
-        alert(`✅ ${data.message}\n\nتاريخ الريسيت: ${formatDate(resetDate)}\nتم بدء دورة مواظبة جديدة!`)
+        alert(`${data.message}\n\nتاريخ الريسيت: ${formatDate(resetDate)}\nتم بدء دورة مواظبة جديدة!`)
         
         // Refresh the data
         const classIdToFetch = (user?.role === 'classTeacher' || user?.role === 'servant') && user?.assignedClass 
@@ -285,11 +291,11 @@ export default function ConsecutiveAttendancePage() {
           : selectedClass
         await fetchConsecutiveAttendance(classIdToFetch)
       } else {
-        alert(`❌ خطأ: ${data.error}`)
+        alert(`خطأ: ${data.error}`)
       }
     } catch (error: unknown) {
       console.error('Error resetting consecutive attendance:', error)
-      alert(`❌ حدث خطأ: ${error instanceof Error ? error.message : 'خطأ غير معروف'}`)
+      alert(`حدث خطأ: ${error instanceof Error ? error.message : 'خطأ غير معروف'}`)
     } finally {
       setLoading(false)
     }
@@ -300,26 +306,20 @@ export default function ConsecutiveAttendancePage() {
   }
 
   return (
-    <div className="p-6" dir="rtl">
-      <div className="mb-6">
-        <PageBackButton className="mb-3" />
-        <h1 className="text-3xl font-bold text-gray-900 text-right">
-          {user?.role === 'classTeacher' || user?.role === 'servant' ? 
-            `المواظبون في فصلي (4 مرات متتالية)` : 
-            'المواظبون على الحضور (4 مرات متتالية)'
-          }
-        </h1>
-        <p className="text-gray-600 text-right mt-2">
-          {user?.role === 'classTeacher' || user?.role === 'servant' ? 
-            'تقرير الأطفال المواظبين في فصلك (حضروا 4 مرات متتالية من آخر 4 مرات تم تسجيل الحضور فيها)' :
-            'تقرير الأطفال المواظبين على الحضور (حضروا 4 مرات متتالية) مقسم حسب الفصول'
-          }
-        </p>
-      </div>
+    <div className="min-h-screen bg-gray-50" dir="rtl">
+      <PageHeader
+        title={user?.role === 'classTeacher' || user?.role === 'servant' ? 'المواظبون في فصلي (4 مرات متتالية)' : 'المواظبون على الحضور (4 مرات متتالية)'}
+        subtitle={user?.role === 'classTeacher' || user?.role === 'servant'
+          ? 'تقرير الأطفال المواظبين في فصلك (حضروا 4 مرات متتالية من آخر 4 مرات تم تسجيل الحضور فيها)'
+          : 'تقرير الأطفال المواظبين على الحضور (حضروا 4 مرات متتالية) مقسم حسب الفصول'}
+        icon={TrophyIcon}
+      />
+
+      <main className="page-main">
 
       {/* تصفية الفصول - فقط للأدمن وأمين الخدمة */}
       {(user?.role === 'admin' || user?.role === 'serviceLeader') && (
-        <div className="bg-white p-6 rounded-lg shadow mb-8">
+        <Card className="mb-8">
           <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
             <div>
               <label className="block text-sm font-medium text-gray-700 mb-2 text-right">
@@ -328,7 +328,7 @@ export default function ConsecutiveAttendancePage() {
               <select
                 value={selectedClass}
                 onChange={(e) => handleClassChange(e.target.value)}
-                className="border border-gray-300 rounded-lg px-3 py-2 text-right w-full"
+                className="input-field"
                 title="اختر الفصل"
               >
                 <option value="">جميع الفصول</option>
@@ -348,38 +348,35 @@ export default function ConsecutiveAttendancePage() {
                 type="date"
                 value={resetDate}
                 onChange={(e) => setResetDate(e.target.value)}
-                className="border border-gray-300 rounded-lg px-3 py-2 text-right w-full"
+                className="input-field"
                 title="اختر تاريخ الريسيت"
               />
             </div>
             
             <div className="flex items-end">
-              <button
-                onClick={() => fetchConsecutiveAttendance(selectedClass)}
-                disabled={loading}
-                className="bg-blue-600 text-white px-4 py-2 rounded-lg hover:bg-blue-700 disabled:opacity-50 transition-colors w-full"
-              >
+              <Button className="w-full" onClick={() => fetchConsecutiveAttendance(selectedClass)} disabled={loading}>
                 {loading ? <ButtonLoader>جاري التحديث...</ButtonLoader> : 'تحديث البيانات'}
-              </button>
+              </Button>
             </div>
 
             <div className="flex items-end">
-              <button
+              <Button
+                variant="danger"
+                className="w-full"
                 onClick={handleResetConsecutiveAttendance}
                 disabled={loading}
-                className="bg-red-600 text-white px-4 py-2 rounded-lg hover:bg-red-700 disabled:opacity-50 transition-colors w-full"
                 title={selectedClass ? 'إعادة تعيين المواظبة للفصل المحدد' : 'إعادة تعيين المواظبة لجميع الفصول'}
               >
-                {loading ? <ButtonLoader>جاري التعيين...</ButtonLoader> : selectedClass ? '🔄 إعادة تعيين الفصل المحدد' : '🔄 إعادة تعيين كل الفصول'}
-              </button>
+                {loading ? <ButtonLoader>جاري التعيين...</ButtonLoader> : selectedClass ? 'إعادة تعيين الفصل المحدد' : 'إعادة تعيين كل الفصول'}
+              </Button>
             </div>
           </div>
-        </div>
+        </Card>
       )}
 
       {/* أزرار التحديث وإعادة التعيين للمدرسين */}
       {(user?.role === 'classTeacher' || user?.role === 'servant') && (
-        <div className="bg-white p-6 rounded-lg shadow mb-8">
+        <Card className="mb-8">
           <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
             <div>
               <label className="block text-sm font-medium text-gray-700 mb-2 text-right">
@@ -389,94 +386,60 @@ export default function ConsecutiveAttendancePage() {
                 type="date"
                 value={resetDate}
                 onChange={(e) => setResetDate(e.target.value)}
-                className="border border-gray-300 rounded-lg px-3 py-3 text-right w-full"
+                className="input-field"
                 title="اختر تاريخ الريسيت"
               />
             </div>
-            <button
-              onClick={() => fetchConsecutiveAttendance(user?.assignedClass?._id)}
-              disabled={loading}
-              className="bg-green-600 text-white px-6 py-3 rounded-lg hover:bg-green-700 disabled:opacity-50 transition-colors text-lg"
-            >
-              {loading ? <ButtonLoader>جاري التحديث...</ButtonLoader> : '🔄 تحديث البيانات'}
-            </button>
-            <button
-              onClick={handleResetConsecutiveAttendance}
-              disabled={loading}
-              className="bg-red-600 text-white px-6 py-3 rounded-lg hover:bg-red-700 disabled:opacity-50 transition-colors text-lg"
-            >
-              {loading ? <ButtonLoader>جاري إعادة التعيين...</ButtonLoader> : '🔄 إعادة تعيين المواظبة (بعد توزيع الجوائز)'}
-            </button>
+            <Button variant="success" onClick={() => fetchConsecutiveAttendance(user?.assignedClass?._id)} disabled={loading}>
+              {loading ? <ButtonLoader>جاري التحديث...</ButtonLoader> : 'تحديث البيانات'}
+            </Button>
+            <Button variant="danger" onClick={handleResetConsecutiveAttendance} disabled={loading}>
+              {loading ? <ButtonLoader>جاري إعادة التعيين...</ButtonLoader> : 'إعادة تعيين المواظبة (بعد توزيع الجوائز)'}
+            </Button>
           </div>
-        </div>
+        </Card>
       )}
 
       {error && (
-        <div className="bg-red-50 border border-red-200 text-red-600 px-4 py-3 rounded-lg mb-6 text-right">
+        <div className="bg-red-50 border border-red-200 text-red-600 px-4 py-3 rounded-xl mb-6 text-right">
           <strong>خطأ:</strong> {error}
-          <button 
+          <button
+            type="button"
             onClick={() => setError('')}
+            aria-label="إغلاق"
             className="float-left text-red-400 hover:text-red-600"
           >
-            ✕
+            <XMarkIcon className="h-5 w-5" aria-hidden="true" />
           </button>
         </div>
       )}
 
       {/* إحصائيات سريعة */}
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8">
-        <div className="bg-white p-6 rounded-lg shadow">
-          <div className="text-center">
-            <div className="w-12 h-12 bg-green-500 rounded-lg flex items-center justify-center mx-auto mb-4">
-              <span className="text-white text-xl">🏆</span>
-            </div>
-            <div className="text-2xl font-bold text-gray-900">{getTotalChildren()}</div>
-            <div className="text-sm text-gray-600">طفل مواظب</div>
-          </div>
-        </div>
+      <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-3 mb-8">
+        <StatCard icon={TrophyIcon} tone="gold" label="طفل مواظب" value={getTotalChildren()} />
 
-        <div className="bg-white p-6 rounded-lg shadow">
-          <div className="text-center">
-            <div className="w-12 h-12 bg-blue-500 rounded-lg flex items-center justify-center mx-auto mb-4">
-              <span className="text-white text-xl">📊</span>
-            </div>
-            <div className="text-2xl font-bold text-gray-900">
-              {(() => {
+        <StatCard icon={ChartBarIcon} tone="primary" label="متوسط مرات الحضور المتتالي" value={(() => {
                 const allChildren = getAllChildren()
                 return allChildren.length > 0 ? 
                   (allChildren.reduce((sum, child) => sum + child.consecutiveWeeks, 0) / allChildren.length).toFixed(1) : 
                   '0'
-              })()}
-            </div>
-            <div className="text-sm text-gray-600">متوسط مرات الحضور المتتالي</div>
-          </div>
-        </div>
+              })()} />
 
-        <div className="bg-white p-6 rounded-lg shadow">
-          <div className="text-center">
-            <div className="w-12 h-12 bg-purple-500 rounded-lg flex items-center justify-center mx-auto mb-4">
-              <span className="text-white text-xl">⭐</span>
-            </div>
-            <div className="text-2xl font-bold text-gray-900">
-              {(() => {
+        <StatCard icon={StarIcon} tone="gold" label="أعلى عدد متتالي" value={(() => {
                 const allChildren = getAllChildren()
                 return allChildren.length > 0 ? Math.max(...allChildren.map(child => child.consecutiveWeeks)) : 0
-              })()}
-            </div>
-            <div className="text-sm text-gray-600">أعلى عدد متتالي</div>
-          </div>
-        </div>
+              })()} />
       </div>
 
       {/* الرسم البياني للحضور الأسبوعي */}
       {weeklyData.length > 0 && (
-        <div className="bg-white p-6 rounded-lg shadow mb-8">
+        <Card className="mb-8">
           <h2 className="text-xl font-bold text-gray-900 mb-4 text-right">إحصائيات الحضور (آخر 4 جمعات للمرجعية)</h2>
-          <div className="grid grid-cols-4 gap-4">
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 sm:gap-4">
             {weeklyData.map((week, index) => (
               <div key={index} className="text-center">
-                <div className="bg-blue-100 p-4 rounded-lg">
-                  <div className="text-lg font-bold text-blue-600">{week.attendanceRate.toFixed(1)}%</div>
+                <div className="bg-primary-100 p-4 rounded-xl">
+                  <div className="text-lg font-bold text-primary-600">{week.attendanceRate.toFixed(1)}%</div>
                   <div className="text-sm text-gray-600">{formatDate(week.date)}</div>
                   <div className="text-xs text-gray-500 mt-1">
                     {week.presentCount} / {week.totalChildren}
@@ -485,31 +448,29 @@ export default function ConsecutiveAttendancePage() {
               </div>
             ))}
           </div>
-        </div>
+        </Card>
       )}
 
       {/* البيانات مقسمة حسب الفصول */}
       {classesData.length > 0 ? (
         <div className="space-y-8">
-          <div className="bg-blue-50 border border-blue-200 p-4 rounded-lg mb-6">
-            <div className="text-blue-800 text-center">
-              <strong>🎉 تم العثور على {classesData.length} فصول بها أطفال مواظبين!</strong>
+          <div className="bg-primary-50 border border-primary-200 p-4 rounded-xl mb-6">
+            <div className="text-primary-800 text-center">
+              <strong>تم العثور على {classesData.length} فصول بها أطفال مواظبين!</strong>
             </div>
           </div>
           
           {classesData.map((classData) => (
-            <div key={classData.classId} className="bg-white rounded-lg shadow-lg overflow-hidden">
-              <div className="bg-gradient-to-r from-blue-500 to-purple-600 text-white p-6">
+            <Card padding="none" className="overflow-hidden" key={classData.classId}>
+              <div className="border-b border-gray-200 px-5 py-4 sm:px-6">
                 <div className="flex justify-between items-center">
-                  <h2 className="text-2xl font-bold">
-                    📚 {user?.role === 'classTeacher' || user?.role === 'servant' ? 
+                  <h2 className="text-lg font-bold text-gray-900">
+                    {user?.role === 'classTeacher' || user?.role === 'servant' ? 
                         `فصلي: ${classData.className}` : 
                         `فصل ${classData.className}`
                     }
                   </h2>
-                  <div className="bg-white bg-opacity-20 rounded-lg px-4 py-2">
-                    <span className="text-lg font-bold">{classData.children.length} طفل مواظب</span>
-                  </div>
+                  <span className="whitespace-nowrap rounded-full bg-gold-100 px-3 py-1 text-sm font-bold text-gold-800">{classData.children.length} طفل مواظب</span>
                 </div>
               </div>
               
@@ -525,19 +486,19 @@ export default function ConsecutiveAttendancePage() {
                     </colgroup>
                     <thead className="bg-gray-50">
                       <tr>
-                        <th className="px-6 py-3 text-right text-xs font-medium text-gray-500 uppercase tracking-wider">
+                        <th className="px-6 py-3 text-right text-xs font-medium text-gray-500">
                           الترتيب
                         </th>
-                        <th className="px-6 py-3 text-right text-xs font-medium text-gray-500 uppercase tracking-wider">
+                        <th className="px-6 py-3 text-right text-xs font-medium text-gray-500">
                           اسم الطفل
                         </th>
-                        <th className="px-6 py-3 text-right text-xs font-medium text-gray-500 uppercase tracking-wider">
+                        <th className="px-6 py-3 text-right text-xs font-medium text-gray-500">
                           عدد مرات الحضور المتتالي
                         </th>
-                        <th className="px-6 py-3 text-right text-xs font-medium text-gray-500 uppercase tracking-wider">
+                        <th className="px-6 py-3 text-right text-xs font-medium text-gray-500">
                           التقدير
                         </th>
-                        <th className="px-6 py-3 text-right text-xs font-medium text-gray-500 uppercase tracking-wider">
+                        <th className="px-6 py-3 text-right text-xs font-medium text-gray-500">
                           تسليم الهدية
                         </th>
                       </tr>
@@ -546,20 +507,7 @@ export default function ConsecutiveAttendancePage() {
                       {classData.children.map((child, index) => (
                         <tr key={child.childId} className="hover:bg-gray-50">
                           <td className="px-6 py-4 whitespace-nowrap text-right">
-                            <div className="flex items-center justify-end">
-                              {index === 0 && (
-                                <span className="text-yellow-500 text-lg mr-2">🥇</span>
-                              )}
-                              {index === 1 && (
-                                <span className="text-gray-400 text-lg mr-2">🥈</span>
-                              )}
-                              {index === 2 && (
-                                <span className="text-yellow-600 text-lg mr-2">🥉</span>
-                              )}
-                              <span className="text-sm font-medium text-gray-900">
-                                {index + 1}
-                              </span>
-                            </div>
+                            <RankBadge rank={index + 1} />
                           </td>
                           <td className="px-6 py-4 whitespace-nowrap text-right">
                             <div className="flex w-full items-center justify-start gap-3">
@@ -571,8 +519,8 @@ export default function ConsecutiveAttendancePage() {
                             </div>
                           </td>
                           <td className="px-6 py-4 whitespace-nowrap text-right">
-                            <div className="flex items-center justify-end">
-                              <div className="text-sm font-medium text-gray-900 mr-2">
+                            <div className="flex items-center">
+                              <div className="text-sm font-medium text-gray-900 ml-2">
                                 {child.consecutiveWeeks} / 4 مرات
                               </div>
                               <div className="w-12 h-2 bg-gray-200 rounded-full">
@@ -586,28 +534,24 @@ export default function ConsecutiveAttendancePage() {
                           <td className="px-6 py-4 whitespace-nowrap text-right">
                             <span className={`inline-flex px-2 py-1 text-xs font-semibold rounded-full ${
                               child.consecutiveWeeks === 4 ? 'bg-green-100 text-green-800' :
-                              child.consecutiveWeeks === 3 ? 'bg-yellow-100 text-yellow-800' :
-                              'bg-blue-100 text-blue-800'
+                              child.consecutiveWeeks === 3 ? 'bg-amber-100 text-amber-800' :
+                              'bg-primary-100 text-primary-800'
                             }`}>
-                              {child.consecutiveWeeks === 4 ? 'ممتاز ⭐ (4/4)' :
-                               child.consecutiveWeeks === 3 ? 'جيد جداً 👍 (3/4)' :
-                               `جيد 👌 (${child.consecutiveWeeks}/4)`}
+                              {child.consecutiveWeeks === 4 ? 'ممتاز (4/4)' :
+                               child.consecutiveWeeks === 3 ? 'جيد جداً (3/4)' :
+                               `جيد (${child.consecutiveWeeks}/4)`}
                             </span>
                           </td>
                           <td className="px-6 py-4 whitespace-nowrap text-right">
-                            <button
+                            <Button
+                              variant="success"
+                              size="sm"
+                              icon={deliveryLoading === child.childId ? undefined : GiftIcon}
                               onClick={() => handleDeliverGift(child.childId)}
                               disabled={deliveryLoading === child.childId}
-                              className="bg-gradient-to-r from-green-500 to-emerald-600 text-white px-4 py-2 rounded-lg hover:from-green-600 hover:to-emerald-700 disabled:opacity-50 disabled:cursor-not-allowed transition-all duration-200 text-sm font-medium flex items-center gap-2"
                             >
-                              {deliveryLoading === child.childId ? (
-                                <ButtonLoader>جاري التسليم...</ButtonLoader>
-                              ) : (
-                                <>
-                                  🎁 تم تسليم الهدية
-                                </>
-                              )}
-                            </button>
+                              {deliveryLoading === child.childId ? <ButtonLoader>جاري التسليم...</ButtonLoader> : 'تم تسليم الهدية'}
+                            </Button>
                           </td>
                         </tr>
                       ))}
@@ -615,13 +559,13 @@ export default function ConsecutiveAttendancePage() {
                   </table>
                 </div>
               </div>
-            </div>
+            </Card>
           ))}
         </div>
       ) : !loading ? (
-        <div className="bg-white p-12 rounded-lg shadow text-center">
-          <div className="text-6xl mb-4">📊</div>
-          <div className="text-gray-500 text-xl mb-2">
+        <Card padding="lg" className="text-center">
+          <IconTile icon={ChartBarIcon} tone="neutral" size="lg" className="mb-4" />
+          <div className="mb-2 text-lg font-bold text-gray-900">
             {user?.role === 'classTeacher' || user?.role === 'servant' ? 
               'لا توجد أطفال مواظبين في فصلك حالياً' :
               'لا توجد بيانات للعرض'
@@ -633,18 +577,19 @@ export default function ConsecutiveAttendancePage() {
               'لم يتم العثور على أطفال حضروا 4 مرات متتالية من آخر 4 سجلات حضور'
             }
           </p>
-          <button 
+          <Button
+            className="mt-4"
             onClick={() => fetchConsecutiveAttendance(
               (user?.role === 'classTeacher' || user?.role === 'servant') && user?.assignedClass 
                 ? user.assignedClass._id 
                 : undefined
             )}
-            className="mt-4 bg-blue-500 text-white px-6 py-2 rounded-lg hover:bg-blue-600"
           >
             إعادة المحاولة
-          </button>
-        </div>
+          </Button>
+        </Card>
       ) : null}
+      </main>
     </div>
   )
 }

@@ -2,16 +2,38 @@
 
 export const dynamic = 'force-dynamic'
 
-
-
-
 import { useAuth } from '@/context/AuthContextSimple'
+import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { useEffect, useState } from 'react'
 import { PageLoader, Spinner } from '@/components/ui/Loader'
 import { api } from '@/services/api'
 import { EnhancedStorage } from '@/utils/storage'
 import logger from '@/utils/logger'
+import {
+  AcademicCapIcon,
+  ArrowLeftOnRectangleIcon,
+  ArrowTrendingUpIcon,
+  CakeIcon,
+  ChartBarIcon,
+  ChartPieIcon,
+  CheckCircleIcon,
+  ChevronLeftIcon,
+  ClipboardDocumentCheckIcon,
+  ClipboardDocumentListIcon,
+  DocumentArrowDownIcon,
+  IdentificationIcon,
+  PhoneIcon,
+  PresentationChartLineIcon,
+  StarIcon,
+  TrophyIcon,
+  UserGroupIcon,
+  UsersIcon,
+  XCircleIcon,
+} from '@heroicons/react/24/outline'
+import PageHeader from '@/components/ui/PageHeader'
+import Button, { type Icon } from '@/components/ui/Button'
+import { IconTile, StatCard, SectionTitle, type Tone } from '@/components/ui/Card'
 
 interface DashboardStats {
   totalChildren: number
@@ -21,6 +43,64 @@ interface DashboardStats {
   totalClasses?: number
   totalServants?: number
 }
+
+interface NavLink {
+  href: string
+  title: string
+  text: string
+  icon: Icon
+  // Who sees the link; everyone when left out.
+  roles?: string[]
+}
+
+const leaders = ['admin', 'serviceLeader']
+const teachers = ['classTeacher', 'servant']
+
+const sections: { title: string; icon: Icon; tone: Tone; links: NavLink[] }[] = [
+  {
+    title: 'الأطفال',
+    icon: UserGroupIcon,
+    tone: 'primary',
+    links: [
+      { href: '/attendance', title: 'تسجيل حضور الأطفال', text: 'تسجيل حضور الأطفال وإدارة الغياب', icon: ClipboardDocumentCheckIcon },
+      { href: '/children', title: 'إدارة الأطفال', text: 'عرض وإدارة بيانات الأطفال والتسجيل', icon: UserGroupIcon },
+      { href: '/child-card', title: 'بطاقة الطفل', text: 'حضور ونقاط وهدايا كل طفل و QR خاص بيه في مكان واحد', icon: IdentificationIcon },
+      { href: '/points', title: 'نظام النقاط', text: 'تحفيز الأطفال ومتابعة صاحب أعلى نقاط كل ٤ جمعات', icon: StarIcon, roles: [...leaders, ...teachers] },
+      { href: '/consecutive-attendance', title: 'المواظبون على الحضور', text: 'تقرير الأطفال المواظبين لـ 4 أسابيع متتالية', icon: TrophyIcon, roles: leaders },
+      { href: '/consecutive-attendance', title: 'المواظبون في فصلي', text: 'أطفال فصلك المواظبين لـ 4 أسابيع متتالية', icon: TrophyIcon, roles: teachers },
+      { href: '/pastoral-care', title: 'الافتقاد', text: 'متابعة الأطفال الغائبين والاتصال بهم', icon: PhoneIcon, roles: [...leaders, 'classTeacher'] },
+      { href: '/birthdays', title: 'أعياد الميلاد', text: 'أعياد ميلاد الأطفال هذا الأسبوع للاحتفال يوم الجمعة', icon: CakeIcon },
+      { href: '/individual-tracking', title: 'المتابعة الفردية للأطفال', text: 'إحصائيات فردية تفصيلية لكل طفل', icon: ArrowTrendingUpIcon, roles: ['serviceLeader', 'classTeacher'] },
+      { href: '/children-tracking', title: 'متابعة الأطفال الفردية', text: 'إحصائيات الأطفال مقسمة حسب الفصول', icon: PresentationChartLineIcon, roles: leaders },
+    ],
+  },
+  {
+    title: 'الخدام',
+    icon: UsersIcon,
+    tone: 'gold',
+    links: [
+      { href: '/servants-attendance', title: 'تسجيل حضور الخدام', text: 'تسجيل حضور الخدام مع إمكانية الملاحظات', icon: ClipboardDocumentCheckIcon, roles: leaders },
+      { href: '/servants', title: 'إدارة الخدام', text: 'إدارة بيانات الخدام وإحصائياتهم', icon: UsersIcon, roles: leaders },
+      { href: '/servants-follow-up', title: 'متابعة الخدام', text: 'الخدام الذين يحتاجون للمتابعة والاتصال', icon: PhoneIcon, roles: leaders },
+      { href: '/servants-tracking', title: 'متابعة الخدام الفردية', text: 'إحصائيات الخدام مقسمة حسب الفصول', icon: ArrowTrendingUpIcon, roles: leaders },
+      { href: '/servants-consecutive-attendance', title: 'مواظبة الخدام المتتالية', text: 'الخدام المواظبين لـ 4 أسابيع متتالية والجوائز', icon: TrophyIcon, roles: leaders },
+    ],
+  },
+  {
+    title: 'التقارير والإدارة',
+    icon: ChartBarIcon,
+    tone: 'primary',
+    links: [
+      { href: '/service-leader-dashboard', title: 'لوحة تحكم أمين الخدمة', text: 'نظرة شاملة على إحصائيات الخدمة والحضور', icon: PresentationChartLineIcon, roles: leaders },
+      { href: '/classes', title: 'إدارة الفصول', text: 'تنظيم الفصول وتوزيع الأطفال', icon: AcademicCapIcon, roles: leaders },
+      { href: '/statistics', title: 'الإحصائيات الأساسية', text: 'عرض تقارير الحضور والإحصائيات الأساسية', icon: ChartBarIcon },
+      { href: '/advanced-statistics', title: 'الإحصائيات المتقدمة', text: 'تحليلات متقدمة ومقارنات وتكرار أخذ الحضور', icon: ChartPieIcon },
+      { href: '/export-attendance', title: 'تصدير الغياب', text: 'تصدير سجلات الغياب إلى ملف PDF', icon: DocumentArrowDownIcon },
+      { href: '/audit-logs', title: 'سجل العمليات', text: 'عرض جميع العمليات على البيانات', icon: ClipboardDocumentListIcon, roles: leaders },
+      { href: '/audit-logs', title: 'سجل العمليات', text: 'عرض العمليات في فصلك', icon: ClipboardDocumentListIcon, roles: teachers },
+    ],
+  },
+]
 
 export default function DashboardPage() {
   const { user, isAuthenticated, isLoading, logout } = useAuth()
@@ -180,681 +260,80 @@ export default function DashboardPage() {
     return <PageLoader message="جاري إعادة التوجيه..." />
   }
 
+  const isLeader = user.role === 'admin' || user.role === 'serviceLeader'
+  const isTeacher = user.role === 'classTeacher' || user.role === 'servant'
+  const figure = (value?: number, suffix = '') => {
+    if (loadingStats) return <Spinner className="text-primary-600" />
+    if (!stats?.totalChildren) return <span className="text-base font-medium text-gray-400">لا توجد بيانات</span>
+    return `${value || 0}${suffix}`
+  }
+
   return (
     <div className="min-h-screen bg-gray-50" dir="rtl">
-      {/* Header */}
-      <header className="bg-white shadow-sm border-b">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="flex justify-between items-center h-16">
-            <div className="flex items-center min-w-0 flex-1">
-              <img 
-                src="/saint-george.png" 
-                alt="كنيسة مار جرجس - بأولاد علي" 
-                className="w-8 h-8 ml-3 rounded flex-shrink-0"
-              />
-              <h1 className="text-lg sm:text-xl font-semibold text-gray-900 truncate">
-                <span className="hidden sm:inline">
-                  نظام إدارة كنيسة الشهيد مار جرجس - بأولاد علي
-                </span>
-                <span className="sm:hidden">
-                  مار جرجس
-                  {user?.assignedClass && (
-                    <span className="text-blue-600 font-medium"> - {user.assignedClass.name}</span>
-                  )}
-                </span>
-              </h1>
-            </div>
-            <div className="flex items-center space-x-2 sm:space-x-4 space-x-reverse">
-              {isAuthenticated && user ? (
-                <>
-                  <span className="text-sm text-gray-700 hidden sm:inline">
-                    {user.name || user.username}
-                  </span>
-                  <button
-                    onClick={handleLogout}
-                    className="bg-red-600 text-white px-3 py-2 sm:px-4 rounded-md hover:bg-red-700 transition-colors text-sm whitespace-nowrap"
-                  >
-                    <span className="hidden sm:inline">تسجيل الخروج</span>
-                    <span className="sm:hidden">خروج</span>
-                  </button>
-                </>
-              ) : (
-                <button
-                  onClick={() => router.push('/login')}
-                  className="bg-blue-600 text-white px-3 py-2 sm:px-4 rounded-md hover:bg-blue-700 transition-colors text-sm whitespace-nowrap"
-                >
-                  <span className="hidden sm:inline">تسجيل الدخول</span>
-                  <span className="sm:hidden">دخول</span>
-                </button>
-              )}
-            </div>
-          </div>
-        </div>
+      <PageHeader
+        back={false}
+        logo
+        title={
+          <>
+            <span className="hidden sm:inline">كنيسة الشهيد مار جرجس - بأولاد علي</span>
+            <span className="sm:hidden">مار جرجس</span>
+          </>
+        }
+        className={user.assignedClass?.name}
+        subtitle="نظام إدارة الكنيسة"
+        meta={user.name || user.username}
+        actions={
+          <Button variant="onDark" size="sm" icon={ArrowLeftOnRectangleIcon} onClick={handleLogout} aria-label="تسجيل الخروج">
+            <span className="hidden sm:inline">تسجيل الخروج</span>
+          </Button>
+        }
+      />
 
-        {!isAuthenticated && (
-          <div className="bg-amber-50 border border-amber-200 rounded-lg p-4 mb-8">
-            <div className="flex items-center">
-              <div className="flex-shrink-0">
-                <div className="w-8 h-8 bg-amber-500 rounded-md flex items-center justify-center">
-                  <span className="text-white text-sm">⚠️</span>
-                </div>
-              </div>
-              <div className="mr-3">
-                <h3 className="text-sm font-medium text-amber-800">
-                  تسجيل الدخول مطلوب
-                </h3>
-                <div className="mt-1 text-sm text-amber-700">
-                  يرجى تسجيل الدخول لعرض الإحصائيات والبيانات الكاملة للنظام.
-                  <button 
-                    onClick={() => router.push('/login')}
-                    className="mr-2 font-medium underline hover:text-amber-800"
-                  >
-                    سجل دخولك الآن
-                  </button>
-                </div>
-              </div>
-            </div>
-          </div>
-        )}
-      </header>
-
-      {/* Main Content */}
-      <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
-        <div className="mb-8">
-          <h2 className="text-2xl font-bold text-gray-900 mb-2">
-            لوحة التحكم الرئيسية
-          </h2>
-          <p className="text-gray-600">
-            مرحباً بك في نظام إدارة الكنيسة. يمكنك الوصول لجميع الخدمات من هنا.
+      <main className="page-main">
+        <div className="mb-6">
+          <h2 className="text-xl font-bold text-gray-900 sm:text-2xl">لوحة التحكم الرئيسية</h2>
+          <p className="mt-1 text-sm text-gray-600 sm:text-base">
+            مرحباً بك {user.name || user.username}. يمكنك الوصول لجميع الخدمات من هنا.
           </p>
         </div>
 
-        {/* Quick Stats */}
-        {(user?.role === 'servant' || user?.role === 'classTeacher') && !user.assignedClass?._id && (
-          <p role="status" className="mb-6 rounded-lg bg-amber-50 p-4 text-amber-900">لم يتم تعيين فصل لحسابك. تواصل مع المسؤول لربط الحساب بفصل.</p>
+        {isTeacher && !user.assignedClass?._id && (
+          <p role="status" className="mb-6 rounded-2xl border border-amber-200 bg-amber-50 p-4 text-amber-900">لم يتم تعيين فصل لحسابك. تواصل مع المسؤول لربط الحساب بفصل.</p>
         )}
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-8">
-          {/* إجمالي الأطفال */}
-          <div key="total-children" className="bg-white p-6 rounded-lg shadow">
-            <div className="flex items-center">
-              <div className="flex-shrink-0">
-                <div className="w-8 h-8 bg-blue-500 rounded-md flex items-center justify-center">
-                  <span className="text-white text-sm">👥</span>
-                </div>
-              </div>
-              <div className="mr-5 w-0 flex-1">
-                <dl>
-                  <dt className="text-sm font-medium text-gray-500 truncate">
-                    إجمالي الأطفال
-                  </dt>
-                  <dd className="text-lg font-medium text-gray-900">
-                    {loadingStats ? (
-                      <Spinner className="text-blue-600" />
-                    ) : !isAuthenticated ? (
-                      <span className="text-amber-600">سجل دخولك لعرض البيانات</span>
-                    ) : stats?.totalChildren === 0 ? (
-                      <span className="text-gray-400">لا توجد بيانات</span>
-                    ) : (
-                      stats?.totalChildren || 0
-                    )}
-                  </dd>
-                </dl>
-              </div>
-            </div>
-          </div>
 
-          {/* الحضور اليوم */}
-          <div key="today-attendance" className="bg-white p-6 rounded-lg shadow">
-            <div className="flex items-center">
-              <div className="flex-shrink-0">
-                <div className="w-8 h-8 bg-green-500 rounded-md flex items-center justify-center">
-                  <span className="text-white text-sm">✅</span>
-                </div>
-              </div>
-              <div className="mr-5 w-0 flex-1">
-                <dl>
-                  <dt className="text-sm font-medium text-gray-500 truncate">
-                    الحضور اليوم
-                  </dt>
-                  <dd className="text-lg font-medium text-gray-900">
-                    {loadingStats ? (
-                      <Spinner className="text-blue-600" />
-                    ) : !isAuthenticated ? (
-                      <span className="text-amber-600">سجل دخولك لعرض البيانات</span>
-                    ) : stats?.todayAttendance === 0 && stats?.totalChildren === 0 ? (
-                      <span className="text-gray-400">لا توجد بيانات</span>
-                    ) : (
-                      stats?.todayAttendance || 0
-                    )}
-                  </dd>
-                </dl>
-              </div>
-            </div>
-          </div>
-
-          {/* الغياب اليوم */}
-          <div key="today-absence" className="bg-white p-6 rounded-lg shadow">
-            <div className="flex items-center">
-              <div className="flex-shrink-0">
-                <div className="w-8 h-8 bg-red-500 rounded-md flex items-center justify-center">
-                  <span className="text-white text-sm">❌</span>
-                </div>
-              </div>
-              <div className="mr-5 w-0 flex-1">
-                <dl>
-                  <dt className="text-sm font-medium text-gray-500 truncate">
-                    الغياب اليوم
-                  </dt>
-                  <dd className="text-lg font-medium text-gray-900">
-                    {loadingStats ? (
-                      <Spinner className="text-blue-600" />
-                    ) : !isAuthenticated ? (
-                      <span className="text-amber-600">سجل دخولك لعرض البيانات</span>
-                    ) : stats?.todayAbsence === 0 && stats?.totalChildren === 0 ? (
-                      <span className="text-gray-400">لا توجد بيانات</span>
-                    ) : (
-                      stats?.todayAbsence || 0
-                    )}
-                  </dd>
-                </dl>
-              </div>
-            </div>
-          </div>
-
-          {/* متوسط الحضور */}
-          <div key="attendance-rate" className="bg-white p-6 rounded-lg shadow">
-            <div className="flex items-center">
-              <div className="flex-shrink-0">
-                <div className="w-8 h-8 bg-purple-500 rounded-md flex items-center justify-center">
-                  <span className="text-white text-sm">📊</span>
-                </div>
-              </div>
-              <div className="mr-5 w-0 flex-1">
-                <dl>
-                  <dt className="text-sm font-medium text-gray-500 truncate">
-                    متوسط الحضور
-                  </dt>
-                  <dd className="text-lg font-medium text-gray-900">
-                    {loadingStats ? (
-                      <Spinner className="text-blue-600" />
-                    ) : !isAuthenticated ? (
-                      <span className="text-amber-600">سجل دخولك لعرض البيانات</span>
-                    ) : stats?.attendanceRate === 0 && stats?.totalChildren === 0 ? (
-                      <span className="text-gray-400">لا توجد بيانات</span>
-                    ) : (
-                      `${stats?.attendanceRate || 0}%`
-                    )}
-                  </dd>
-                </dl>
-              </div>
-            </div>
-          </div>
-
-          {/* الفصول - لأمين الخدمة والأدمن فقط */}
-          {(user?.role === 'admin' || user?.role === 'serviceLeader') && (
-            <div key="total-classes" className="bg-white p-6 rounded-lg shadow">
-              <div className="flex items-center">
-                <div className="flex-shrink-0">
-                  <div className="w-8 h-8 bg-indigo-500 rounded-md flex items-center justify-center">
-                    <span className="text-white text-sm">📚</span>
-                  </div>
-                </div>
-                <div className="mr-5 w-0 flex-1">
-                  <dl>
-                    <dt className="text-sm font-medium text-gray-500 truncate">
-                      الفصول
-                    </dt>
-                    <dd className="text-lg font-medium text-gray-900">
-                      {loadingStats ? '--' : stats?.totalClasses || 0}
-                    </dd>
-                  </dl>
-                </div>
-              </div>
-            </div>
-          )}
-
-          {/* الخدام - لأمين الخدمة والأدمن فقط */}
-          {(user?.role === 'admin' || user?.role === 'serviceLeader') && (
-            <div key="total-servants" className="bg-white p-6 rounded-lg shadow">
-              <div className="flex items-center">
-                <div className="flex-shrink-0">
-                  <div className="w-8 h-8 bg-yellow-500 rounded-md flex items-center justify-center">
-                    <span className="text-white text-sm">👨‍🏫</span>
-                  </div>
-                </div>
-                <div className="mr-5 w-0 flex-1">
-                  <dl>
-                    <dt className="text-sm font-medium text-gray-500 truncate">
-                      الخدام
-                    </dt>
-                    <dd className="text-lg font-medium text-gray-900">
-                      {loadingStats ? '--' : stats?.totalServants || 0}
-                    </dd>
-                  </dl>
-                </div>
-              </div>
-            </div>
-          )}
+        {/* Quick Stats */}
+        <div className={`mb-10 grid grid-cols-2 gap-3 sm:gap-4 ${isLeader ? 'lg:grid-cols-3' : 'lg:grid-cols-4'}`}>
+          <StatCard icon={UserGroupIcon} label="إجمالي الأطفال" value={figure(stats?.totalChildren)} />
+          <StatCard icon={CheckCircleIcon} tone="success" label="الحضور اليوم" value={figure(stats?.todayAttendance)} />
+          <StatCard icon={XCircleIcon} tone="danger" label="الغياب اليوم" value={figure(stats?.todayAbsence)} />
+          <StatCard icon={ChartBarIcon} tone="gold" label="متوسط الحضور" value={figure(stats?.attendanceRate, '%')} />
+          {/* الفصول والخدام - لأمين الخدمة والأدمن فقط */}
+          {isLeader && <StatCard icon={AcademicCapIcon} label="الفصول" value={loadingStats ? '--' : stats?.totalClasses || 0} />}
+          {isLeader && <StatCard icon={UsersIcon} label="الخدام" value={loadingStats ? '--' : stats?.totalServants || 0} />}
         </div>
 
-        {/* Navigation Grid */}
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-          <button
-            key="nav-children"
-            onClick={() => router.push('/children')}
-            className="bg-white p-6 rounded-lg shadow hover:shadow-md transition-shadow cursor-pointer text-right"
-          >
-            <div className="text-center">
-              <div className="w-12 h-12 bg-blue-500 rounded-lg flex items-center justify-center mx-auto mb-4">
-                <span className="text-white text-xl">👥</span>
-              </div>
-              <h3 className="text-lg font-medium text-gray-900 mb-2">
-                إدارة الأطفال
-              </h3>
-              <p className="text-sm text-gray-500">
-                عرض وإدارة بيانات الأطفال والتسجيل
-              </p>
-            </div>
-          </button>
-
-          {/* بطاقة الطفل - متاح لجميع المستخدمين */}
-          <button
-            key="nav-child-card"
-            onClick={() => router.push('/child-card')}
-            className="bg-white p-6 rounded-lg shadow hover:shadow-md transition-shadow cursor-pointer text-right"
-          >
-            <div className="text-center">
-              <div className="w-12 h-12 bg-indigo-500 rounded-lg flex items-center justify-center mx-auto mb-4">
-                <span className="text-white text-xl">🧒</span>
-              </div>
-              <h3 className="text-lg font-medium text-gray-900 mb-2">
-                بطاقة الطفل
-              </h3>
-              <p className="text-sm text-gray-500">
-                حضور ونقاط وهدايا كل طفل و QR خاص بيه في مكان واحد
-              </p>
-            </div>
-          </button>
-
-          <button
-            key="nav-attendance"
-            onClick={() => router.push('/attendance')}
-            className="bg-white p-6 rounded-lg shadow hover:shadow-md transition-shadow cursor-pointer text-right"
-          >
-            <div className="text-center">
-              <div className="w-12 h-12 bg-green-500 rounded-lg flex items-center justify-center mx-auto mb-4">
-                <span className="text-white text-xl">✅</span>
-              </div>
-              <h3 className="text-lg font-medium text-gray-900 mb-2">
-                تسجيل حضور الأطفال
-              </h3>
-              <p className="text-sm text-gray-500">
-                تسجيل حضور الأطفال وإدارة الغياب
-              </p>
-            </div>
-          </button>
-
-          {/* نظام النقاط - لكل خادم فصل وأمين الخدمة */}
-          {(user?.role === 'admin' || user?.role === 'serviceLeader' || user?.role === 'classTeacher' || user?.role === 'servant') && (
-            <button
-              key="nav-points"
-              onClick={() => router.push('/points')}
-              className="bg-white p-6 rounded-lg shadow hover:shadow-md transition-shadow cursor-pointer text-right"
-            >
-              <div className="text-center">
-                <div className="w-12 h-12 bg-amber-500 rounded-lg flex items-center justify-center mx-auto mb-4">
-                  <span className="text-white text-xl">🏆</span>
+        {/* Navigation */}
+        <div className="space-y-10">
+          {sections.map(section => {
+            const links = section.links.filter(link => !link.roles || link.roles.includes(user.role))
+            return links.length > 0 && (
+              <section key={section.title}>
+                <SectionTitle icon={section.icon} className="mb-4">{section.title}</SectionTitle>
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-4 lg:grid-cols-3">
+                  {links.map(link => (
+                    <Link key={link.title} href={link.href} className="card card-link group flex items-center gap-4 p-4 sm:p-5">
+                      <IconTile icon={link.icon} tone={section.tone} />
+                      <span className="min-w-0 flex-1">
+                        <span className="block font-bold text-gray-900">{link.title}</span>
+                        <span className="mt-0.5 block text-sm text-gray-500">{link.text}</span>
+                      </span>
+                      <ChevronLeftIcon className="h-5 w-5 flex-shrink-0 text-gray-300 transition group-hover:-translate-x-1 group-hover:text-gold-500" aria-hidden="true" />
+                    </Link>
+                  ))}
                 </div>
-                <h3 className="text-lg font-medium text-gray-900 mb-2">
-                  نظام النقاط
-                </h3>
-                <p className="text-sm text-gray-500">
-                  تحفيز الأطفال ومتابعة صاحب أعلى نقاط كل ٤ جمعات
-                </p>
-              </div>
-            </button>
-          )}
-
-          {/* حضور الخدام - لأمين الخدمة والأدمن فقط */}
-          {(user?.role === 'admin' || user?.role === 'serviceLeader') && (
-            <button
-              key="nav-servants-attendance"
-              onClick={() => router.push('/servants-attendance')}
-              className="bg-white p-6 rounded-lg shadow hover:shadow-md transition-shadow cursor-pointer text-right"
-            >
-              <div className="text-center">
-                <div className="w-12 h-12 bg-cyan-500 rounded-lg flex items-center justify-center mx-auto mb-4">
-                  <span className="text-white text-xl">👨‍💼</span>
-                </div>
-                <h3 className="text-lg font-medium text-gray-900 mb-2">
-                  تسجيل حضور الخدام
-                </h3>
-                <p className="text-sm text-gray-500">
-                  تسجيل حضور الخدام مع إمكانية الملاحظات
-                </p>
-              </div>
-            </button>
-          )}
-
-          {/* مواظبة الخدام المتتالية - لأمين الخدمة والأدمن فقط */}
-          {(user?.role === 'admin' || user?.role === 'serviceLeader') && (
-            <button
-              key="nav-servants-consecutive-attendance"
-              onClick={() => router.push('/servants-consecutive-attendance')}
-              className="bg-white p-6 rounded-lg shadow hover:shadow-md transition-shadow cursor-pointer text-right"
-            >
-              <div className="text-center">
-                <div className="w-12 h-12 bg-gradient-to-r from-purple-500 to-pink-500 rounded-lg flex items-center justify-center mx-auto mb-4">
-                  <span className="text-white text-xl">🎖️</span>
-                </div>
-                <h3 className="text-lg font-medium text-gray-900 mb-2">
-                  مواظبة الخدام المتتالية
-                </h3>
-                <p className="text-sm text-gray-500">
-                  الخدام المواظبين لـ 4 أسابيع متتالية والجوائز
-                </p>
-              </div>
-            </button>
-          )}
-
-          <button
-            key="nav-statistics"
-            onClick={() => router.push('/statistics')}
-            className="bg-white p-6 rounded-lg shadow hover:shadow-md transition-shadow cursor-pointer text-right"
-          >
-            <div className="text-center">
-              <div className="w-12 h-12 bg-purple-500 rounded-lg flex items-center justify-center mx-auto mb-4">
-                <span className="text-white text-xl">📊</span>
-              </div>
-              <h3 className="text-lg font-medium text-gray-900 mb-2">
-                الإحصائيات الأساسية
-              </h3>
-              <p className="text-sm text-gray-500">
-                عرض تقارير الحضور والإحصائيات الأساسية
-              </p>
-            </div>
-          </button>
-
-          <button
-            key="nav-advanced-statistics"
-            onClick={() => router.push('/advanced-statistics')}
-            className="bg-white p-6 rounded-lg shadow hover:shadow-md transition-shadow cursor-pointer text-right"
-          >
-            <div className="text-center">
-              <div className="w-12 h-12 bg-indigo-500 rounded-lg flex items-center justify-center mx-auto mb-4">
-                <span className="text-white text-xl">📈</span>
-              </div>
-              <h3 className="text-lg font-medium text-gray-900 mb-2">
-                الإحصائيات المتقدمة
-              </h3>
-              <p className="text-sm text-gray-500">
-                تحليلات متقدمة ومقارنات وتكرار أخذ الحضور
-              </p>
-            </div>
-          </button>
-
-          {/* إدارة الخدام - لأمين الخدمة فقط */}
-          {(user?.role === 'admin' || user?.role === 'serviceLeader') && (
-            <button
-              key="nav-servants"
-              onClick={() => router.push('/servants')}
-              className="bg-white p-6 rounded-lg shadow hover:shadow-md transition-shadow cursor-pointer text-right"
-            >
-              <div className="text-center">
-                <div className="w-12 h-12 bg-yellow-500 rounded-lg flex items-center justify-center mx-auto mb-4">
-                  <span className="text-white text-xl">👨‍🏫</span>
-                </div>
-                <h3 className="text-lg font-medium text-gray-900 mb-2">
-                  إدارة الخدام
-                </h3>
-                <p className="text-sm text-gray-500">
-                  إدارة بيانات الخدام وإحصائياتهم
-                </p>
-              </div>
-            </button>
-          )}
-
-          {/* لوحة تحكم أمين الخدمة - لأمين الخدمة والأدمن فقط */}
-          {(user?.role === 'admin' || user?.role === 'serviceLeader') && (
-            <button
-              key="nav-service-leader-dashboard"
-              onClick={() => router.push('/service-leader-dashboard')}
-              className="bg-white p-6 rounded-lg shadow hover:shadow-md transition-shadow cursor-pointer text-right"
-            >
-              <div className="text-center">
-                <div className="w-12 h-12 bg-gradient-to-r from-blue-500 to-purple-500 rounded-lg flex items-center justify-center mx-auto mb-4">
-                  <span className="text-white text-xl">🎯</span>
-                </div>
-                <h3 className="text-lg font-medium text-gray-900 mb-2">
-                  لوحة تحكم أمين الخدمة
-                </h3>
-                <p className="text-sm text-gray-500">
-                  نظرة شاملة على إحصائيات الخدمة والحضور
-                </p>
-              </div>
-            </button>
-          )}
-
-          {/* المواظبون على الحضور - لأمين الخدمة والأدمن فقط */}
-          {(user?.role === 'admin' || user?.role === 'serviceLeader') && (
-            <button
-              key="nav-consecutive-attendance"
-              onClick={() => router.push('/consecutive-attendance')}
-              className="bg-white p-6 rounded-lg shadow hover:shadow-md transition-shadow cursor-pointer text-right"
-            >
-              <div className="text-center">
-                <div className="w-12 h-12 bg-green-500 rounded-lg flex items-center justify-center mx-auto mb-4">
-                  <span className="text-white text-xl">🏆</span>
-                </div>
-                <h3 className="text-lg font-medium text-gray-900 mb-2">
-                  المواظبون على الحضور
-                </h3>
-                <p className="text-sm text-gray-500">
-                  تقرير الأطفال المواظبين لـ 4 أسابيع متتالية
-                </p>
-              </div>
-            </button>
-          )}
-
-          {/* المواظبون في فصلي - لمدرسي الفصول */}
-          {(user?.role === 'classTeacher' || user?.role === 'servant') && (
-            <button
-              key="nav-consecutive-attendance-class"
-              onClick={() => router.push('/consecutive-attendance')}
-              className="bg-white p-6 rounded-lg shadow hover:shadow-md transition-shadow cursor-pointer text-right"
-            >
-              <div className="text-center">
-                <div className="w-12 h-12 bg-green-500 rounded-lg flex items-center justify-center mx-auto mb-4">
-                  <span className="text-white text-xl">🌟</span>
-                </div>
-                <h3 className="text-lg font-medium text-gray-900 mb-2">
-                  المواظبون في فصلي
-                </h3>
-                <p className="text-sm text-gray-500">
-                  أطفال فصلك المواظبين لـ 4 أسابيع متتالية
-                </p>
-              </div>
-            </button>
-          )}
-
-          {/* متابعة الخدام - لأمين الخدمة والأدمن فقط */}
-          {(user?.role === 'admin' || user?.role === 'serviceLeader') && (
-            <button
-              key="nav-servants-follow-up"
-              onClick={() => router.push('/servants-follow-up')}
-              className="bg-white p-6 rounded-lg shadow hover:shadow-md transition-shadow cursor-pointer text-right"
-            >
-              <div className="text-center">
-                <div className="w-12 h-12 bg-red-500 rounded-lg flex items-center justify-center mx-auto mb-4">
-                  <span className="text-white text-xl">📞</span>
-                </div>
-                <h3 className="text-lg font-medium text-gray-900 mb-2">
-                  متابعة الخدام
-                </h3>
-                <p className="text-sm text-gray-500">
-                  الخدام الذين يحتاجون للمتابعة والاتصال
-                </p>
-              </div>
-            </button>
-          )}
-
-          {/* إدارة الفصول - لأمين الخدمة فقط */}
-          {(user?.role === 'admin' || user?.role === 'serviceLeader') && (
-            <button
-              key="nav-classes"
-              onClick={() => router.push('/classes')}
-              className="bg-white p-6 rounded-lg shadow hover:shadow-md transition-shadow cursor-pointer text-right"
-            >
-              <div className="text-center">
-                <div className="w-12 h-12 bg-indigo-500 rounded-lg flex items-center justify-center mx-auto mb-4">
-                  <span className="text-white text-xl">📚</span>
-                </div>
-                <h3 className="text-lg font-medium text-gray-900 mb-2">
-                  إدارة الفصول
-                </h3>
-                <p className="text-sm text-gray-500">
-                  تنظيم الفصول وتوزيع الأطفال
-                </p>
-              </div>
-            </button>
-          )}
-
-          {user?.role !== 'servant' && <button
-            key="nav-pastoral-care"
-            onClick={() => router.push('/pastoral-care')}
-            className="bg-white p-6 rounded-lg shadow hover:shadow-md transition-shadow cursor-pointer text-right"
-          >
-            <div className="text-center">
-              <div className="w-12 h-12 bg-red-500 rounded-lg flex items-center justify-center mx-auto mb-4">
-                <span className="text-white text-xl">📞</span>
-              </div>
-              <h3 className="text-lg font-medium text-gray-900 mb-2">
-                الافتقاد
-              </h3>
-              <p className="text-sm text-gray-500">
-                متابعة الأطفال الغائبين والاتصال بهم
-              </p>
-            </div>
-          </button>}
-
-          {/* المتابعة الفردية للأطفال - لأمين الخدمة ومدرس الفصل */}
-          {(user?.role === 'serviceLeader' || user?.role === 'classTeacher') && (
-            <button
-              onClick={() => router.push('/individual-tracking')}
-              className="bg-white p-6 rounded-lg shadow hover:shadow-md transition-shadow cursor-pointer text-right"
-            >
-              <div className="text-center">
-                <div className="w-12 h-12 bg-teal-500 rounded-lg flex items-center justify-center mx-auto mb-4">
-                  <span className="text-white text-xl">📈</span>
-                </div>
-                <h3 className="text-lg font-medium text-gray-900 mb-2">
-                  المتابعة الفردية للأطفال
-                </h3>
-                <p className="text-sm text-gray-500">
-                  إحصائيات فردية تفصيلية لكل طفل
-                </p>
-              </div>
-            </button>
-          )}
-
-          {/* متابعة الخدام الفردية - لأمين الخدمة والأدمن فقط */}
-          {(user?.role === 'admin' || user?.role === 'serviceLeader') && (
-            <button
-              onClick={() => router.push('/servants-tracking')}
-              className="bg-white p-6 rounded-lg shadow hover:shadow-md transition-shadow cursor-pointer text-right"
-            >
-              <div className="text-center">
-                <div className="w-12 h-12 bg-orange-500 rounded-lg flex items-center justify-center mx-auto mb-4">
-                  <span className="text-white text-xl">👥</span>
-                </div>
-                <h3 className="text-lg font-medium text-gray-900 mb-2">
-                  متابعة الخدام الفردية
-                </h3>
-                <p className="text-sm text-gray-500">
-                  إحصائيات الخدام مقسمة حسب الفصول
-                </p>
-              </div>
-            </button>
-          )}
-
-          {/* متابعة الأطفال الفردية - لأمين الخدمة والأدمن فقط */}
-          {(user?.role === 'admin' || user?.role === 'serviceLeader') && (
-            <button
-              onClick={() => router.push('/children-tracking')}
-              className="bg-white p-6 rounded-lg shadow hover:shadow-md transition-shadow cursor-pointer text-right"
-            >
-              <div className="text-center">
-                <div className="w-12 h-12 bg-purple-500 rounded-lg flex items-center justify-center mx-auto mb-4">
-                  <span className="text-white text-xl">👶</span>
-                </div>
-                <h3 className="text-lg font-medium text-gray-900 mb-2">
-                  متابعة الأطفال الفردية
-                </h3>
-                <p className="text-sm text-gray-500">
-                  إحصائيات الأطفال مقسمة حسب الفصول
-                </p>
-              </div>
-            </button>
-          )}
-
-          {/* أعياد الميلاد - متاح لجميع المستخدمين */}
-          <button
-            key="nav-birthdays"
-            onClick={() => router.push('/birthdays')}
-            className="bg-white p-6 rounded-lg shadow hover:shadow-md transition-shadow cursor-pointer text-right"
-          >
-            <div className="text-center">
-              <div className="w-12 h-12 bg-gradient-to-r from-pink-500 to-purple-500 rounded-lg flex items-center justify-center mx-auto mb-4">
-                <span className="text-white text-xl">🎂</span>
-              </div>
-              <h3 className="text-lg font-medium text-gray-900 mb-2">
-                أعياد الميلاد
-              </h3>
-              <p className="text-sm text-gray-500">
-                أعياد ميلاد الأطفال هذا الأسبوع للاحتفال يوم الجمعة
-              </p>
-            </div>
-          </button>
-
-          {/* تصدير الغياب - متاح لجميع المستخدمين */}
-          <button
-            key="nav-export-attendance"
-            onClick={() => router.push('/export-attendance')}
-            className="bg-white p-6 rounded-lg shadow hover:shadow-md transition-shadow cursor-pointer text-right"
-          >
-            <div className="text-center">
-              <div className="w-12 h-12 bg-gradient-to-r from-red-500 to-orange-500 rounded-lg flex items-center justify-center mx-auto mb-4">
-                <span className="text-white text-xl">📄</span>
-              </div>
-              <h3 className="text-lg font-medium text-gray-900 mb-2">
-                تصدير الغياب
-              </h3>
-              <p className="text-sm text-gray-500">
-                تصدير سجلات الغياب إلى ملف PDF
-              </p>
-            </div>
-          </button>
-
-          {/* سجل العمليات - متاح لجميع المستخدمين */}
-          <button
-            key="nav-audit-logs"
-            onClick={() => router.push('/audit-logs')}
-            className="bg-white p-6 rounded-lg shadow hover:shadow-md transition-shadow cursor-pointer text-right"
-          >
-            <div className="text-center">
-              <div className="w-12 h-12 bg-gradient-to-r from-gray-600 to-gray-800 rounded-lg flex items-center justify-center mx-auto mb-4">
-                <span className="text-white text-xl">📋</span>
-              </div>
-              <h3 className="text-lg font-medium text-gray-900 mb-2">
-                سجل العمليات
-              </h3>
-              <p className="text-sm text-gray-500">
-                {user?.role === 'admin' || user?.role === 'serviceLeader' 
-                  ? 'عرض جميع العمليات على البيانات'
-                  : 'عرض العمليات في فصلك'}
-              </p>
-            </div>
-          </button>
+              </section>
+            )
+          })}
         </div>
       </main>
     </div>

@@ -68,14 +68,14 @@ const generateMiniChart = (present: number, absent: number, late: number) => {
   
   return `
     <div style="display: flex; height: 15px; border-radius: 8px; overflow: hidden; margin: 10px 0;">
-      ${present > 0 ? `<div style="background: linear-gradient(135deg, #27ae60, #2ecc71); width: ${presentPercent}%; height: 100%;"></div>` : ''}
-      ${absent > 0 ? `<div style="background: linear-gradient(135deg, #e74c3c, #c0392b); width: ${absentPercent}%; height: 100%;"></div>` : ''}
-      ${late > 0 ? `<div style="background: linear-gradient(135deg, #f39c12, #e67e22); width: ${latePercent}%; height: 100%;"></div>` : ''}
+      ${present > 0 ? `<div style="background: linear-gradient(135deg, #15803d, #16a34a); width: ${presentPercent}%; height: 100%;"></div>` : ''}
+      ${absent > 0 ? `<div style="background: linear-gradient(135deg, #dc2626, #b91c1c); width: ${absentPercent}%; height: 100%;"></div>` : ''}
+      ${late > 0 ? `<div style="background: linear-gradient(135deg, #d97706, #b45309); width: ${latePercent}%; height: 100%;"></div>` : ''}
     </div>
     <div style="display: flex; justify-content: space-around; font-size: 10px; color: #7f8c8d; margin-top: 5px;">
-      <span>🟢 ${present} (${Math.round(presentPercent)}%)</span>
-      <span>🔴 ${absent} (${Math.round(absentPercent)}%)</span>
-      <span>🟡 ${late} (${Math.round(latePercent)}%)</span>
+      <span><span style="display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: #15803d; margin-left: 4px;"></span>${present} (${Math.round(presentPercent)}%)</span>
+      <span><span style="display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: #dc2626; margin-left: 4px;"></span>${absent} (${Math.round(absentPercent)}%)</span>
+      <span><span style="display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: #d97706; margin-left: 4px;"></span>${late} (${Math.round(latePercent)}%)</span>
     </div>
   `
 }
@@ -128,7 +128,7 @@ export const generateAttendancePDF = async (data: AttendanceReportData) => {
           text-align: center;
           margin-bottom: 30px;
           padding: 25px;
-          background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+          background: linear-gradient(135deg, #1e40af 0%, #14255a 100%);
           border-radius: 10px;
           color: white;
           box-shadow: 0 4px 15px rgba(102, 126, 234, 0.3);
@@ -168,11 +168,11 @@ export const generateAttendancePDF = async (data: AttendanceReportData) => {
         }
         
         .info-card.success {
-          border-top-color: #27ae60;
+          border-top-color: #15803d;
         }
         
         .info-card.danger {
-          border-top-color: #e74c3c;
+          border-top-color: #dc2626;
         }
         
         .info-card .label {
@@ -230,15 +230,15 @@ export const generateAttendancePDF = async (data: AttendanceReportData) => {
         }
         
         .stat-box.green .number {
-          color: #27ae60;
+          color: #15803d;
         }
         
         .stat-box.red .number {
-          color: #e74c3c;
+          color: #dc2626;
         }
         
         .stat-box.orange .number {
-          color: #f39c12;
+          color: #d97706;
         }
         
         .stat-box.blue .number {
@@ -256,7 +256,7 @@ export const generateAttendancePDF = async (data: AttendanceReportData) => {
         }
         
         .day-header {
-          background: linear-gradient(135deg, #2c3e50 0%, #34495e 100%);
+          background: linear-gradient(135deg, #14255a 0%, #1b3791 100%);
           color: white;
           padding: 15px 20px;
           display: flex;
@@ -309,15 +309,15 @@ export const generateAttendancePDF = async (data: AttendanceReportData) => {
         }
         
         .day-stat-item.present .number {
-          color: #27ae60;
+          color: #15803d;
         }
         
         .day-stat-item.absent .number {
-          color: #e74c3c;
+          color: #dc2626;
         }
         
         .day-stat-item.late .number {
-          color: #f39c12;
+          color: #d97706;
         }
         
         /* Table */
@@ -368,7 +368,7 @@ export const generateAttendancePDF = async (data: AttendanceReportData) => {
           width: 35px;
           height: 35px;
           border-radius: 50%;
-          background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+          background: linear-gradient(135deg, #1e40af 0%, #14255a 100%);
           display: flex;
           align-items: center;
           justify-content: center;
@@ -448,15 +448,15 @@ export const generateAttendancePDF = async (data: AttendanceReportData) => {
         }
         
         .progress-fill.green {
-          background: linear-gradient(135deg, #27ae60, #2ecc71);
+          background: linear-gradient(135deg, #15803d, #16a34a);
         }
         
         .progress-fill.red {
-          background: linear-gradient(135deg, #e74c3c, #c0392b);
+          background: linear-gradient(135deg, #dc2626, #b91c1c);
         }
         
         .progress-fill.orange {
-          background: linear-gradient(135deg, #f39c12, #e67e22);
+          background: linear-gradient(135deg, #d97706, #b45309);
         }
         
         /* Footer */
@@ -464,7 +464,7 @@ export const generateAttendancePDF = async (data: AttendanceReportData) => {
           margin-top: 40px;
           padding: 20px;
           text-align: center;
-          background: linear-gradient(135deg, #2c3e50 0%, #34495e 100%);
+          background: linear-gradient(135deg, #14255a 0%, #1b3791 100%);
           color: white;
           border-radius: 10px;
           font-size: 12px;
@@ -497,7 +497,7 @@ export const generateAttendancePDF = async (data: AttendanceReportData) => {
     <body>
       <!-- Header -->
       <div class="header">
-        <h1>📊 تقرير حضور وغياب الطلاب</h1>
+        <h1>تقرير حضور وغياب الطلاب</h1>
         <p>كنيسة الشهيد مار جرجس - بأولاد علي</p>
       </div>
       
@@ -520,7 +520,7 @@ export const generateAttendancePDF = async (data: AttendanceReportData) => {
       ${data.records && data.records.length > 0 ? `
         <!-- Overall Statistics -->
         <div class="overall-stats">
-          <h2>📈 الإحصائيات الإجمالية</h2>
+          <h2>الإحصائيات الإجمالية</h2>
           
           <div class="stats-grid">
             <div class="stat-box blue">
@@ -548,7 +548,7 @@ export const generateAttendancePDF = async (data: AttendanceReportData) => {
                 <span><strong>نسبة الحضور الإجمالية</strong></span>
                 <span><strong>${overallAttendanceRate}%</strong></span>
               </div>
-              ${generateProgressBar(overallAttendanceRate, 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)')}
+              ${generateProgressBar(overallAttendanceRate, 'linear-gradient(135deg, #1e40af 0%, #14255a 100%)')}
             </div>
             
             ${generateMiniChart(totalPresent, totalAbsent, totalLate)}
@@ -571,24 +571,21 @@ export const generateAttendancePDF = async (data: AttendanceReportData) => {
             <div class="day-section">
               <!-- Day Header -->
               <div class="day-header">
-                <h3>📅 ${formattedDate}</h3>
+                <h3>${formattedDate}</h3>
                 <div class="day-badge">اليوم ${index + 1} من ${dates.length}</div>
               </div>
               
               <!-- Day Statistics -->
               <div class="day-stats">
                 <div class="day-stat-item present">
-                  <div class="icon">🟢</div>
                   <div class="number">${dayStats.present}</div>
                   <div class="label">حاضر</div>
                 </div>
                 <div class="day-stat-item absent">
-                  <div class="icon">🔴</div>
                   <div class="number">${dayStats.absent}</div>
                   <div class="label">غائب</div>
                 </div>
                 <div class="day-stat-item late">
-                  <div class="icon">🟡</div>
                   <div class="number">${dayStats.late}</div>
                   <div class="label">متأخر</div>
                 </div>
@@ -601,7 +598,7 @@ export const generateAttendancePDF = async (data: AttendanceReportData) => {
                     <span>نسبة الحضور</span>
                     <span><strong>${dayStats.attendanceRate}%</strong></span>
                   </div>
-                  ${generateProgressBar(dayStats.attendanceRate, 'linear-gradient(135deg, #27ae60, #2ecc71)')}
+                  ${generateProgressBar(dayStats.attendanceRate, 'linear-gradient(135deg, #15803d, #16a34a)')}
                 </div>
                 
                 ${generateMiniChart(dayStats.present, dayStats.absent, dayStats.late)}
@@ -632,7 +629,7 @@ export const generateAttendancePDF = async (data: AttendanceReportData) => {
                       </td>
                       <td>
                         <span class="status-badge ${record.status}">
-                          ${record.status === 'absent' ? '🔴 غائب' : record.status === 'late' ? '🟡 متأخر' : '🟢 حاضر'}
+                          ${record.status === 'absent' ? 'غائب' : record.status === 'late' ? 'متأخر' : 'حاضر'}
                         </span>
                       </td>
                       <td>${record.notes || '-'}</td>
@@ -645,7 +642,6 @@ export const generateAttendancePDF = async (data: AttendanceReportData) => {
         }).join('')}
       ` : `
         <div class="no-records">
-          <div class="icon">📋</div>
           <p>لا توجد سجلات في الفترة المحددة</p>
         </div>
       `}
@@ -654,7 +650,7 @@ export const generateAttendancePDF = async (data: AttendanceReportData) => {
       <div class="footer">
         <p><strong>تم إنشاء هذا التقرير بتاريخ:</strong> ${new Date().toLocaleDateString('ar-EG')} - ${new Date().toLocaleTimeString('ar-EG')}</p>
         <p>نظام إدارة كنيسة الشهيد مار جرجس - بأولاد علي</p>
-        <p style="opacity: 0.8; margin-top: 10px;">🙏 صلواتكم</p>
+        <p style="opacity: 0.8; margin-top: 10px;">صلواتكم</p>
       </div>
     </body>
     </html>

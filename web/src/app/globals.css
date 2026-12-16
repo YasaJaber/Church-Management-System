@@ -3,23 +3,13 @@
 @tailwind components;
 @tailwind utilities;
 
-/* CSS Variables for theming */
-:root {
-  --foreground-rgb: 0, 0, 0;
-  --background-start-rgb: 249, 250, 251;
-  --background-end-rgb: 249, 250, 251;
-}
-
-.dark {
-  --foreground-rgb: 255, 255, 255;
-  --background-start-rgb: 17, 24, 39;
-  --background-end-rgb: 17, 24, 39;
-}
-
-* {
-  box-sizing: border-box;
-  padding: 0;
-  margin: 0;
+@layer base {
+  /* Borders with no colour of their own. */
+  .dark *,
+  .dark ::before,
+  .dark ::after {
+    border-color: theme('colors.gray.700');
+  }
 }
 
 html,
@@ -34,48 +24,40 @@ body {
   direction: rtl;
 }
 
-body {
-  color: rgb(var(--foreground-rgb));
-  background: linear-gradient(to bottom,
-      transparent,
-      rgb(var(--background-end-rgb))) rgb(var(--background-start-rgb));
-  transition: background-color 0.3s ease, color 0.3s ease;
-}
-
 a {
   color: inherit;
   text-decoration: none;
 }
 
-/* Custom scrollbar - Light mode */
+.dark {
+  color-scheme: dark;
+}
+
+/* Custom scrollbar */
 ::-webkit-scrollbar {
   width: 8px;
+  height: 8px;
 }
 
 ::-webkit-scrollbar-track {
-  background: #f1f1f1;
+  background: transparent;
 }
 
 ::-webkit-scrollbar-thumb {
-  background: #c1c1c1;
+  background: #c1c7d4;
   border-radius: 4px;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: #a8a8a8;
-}
-
-/* Custom scrollbar - Dark mode */
-.dark ::-webkit-scrollbar-track {
-  background: #374151;
+  background: #9aa3b5;
 }
 
 .dark ::-webkit-scrollbar-thumb {
-  background: #6b7280;
+  background: #4b5563;
 }
 
 .dark ::-webkit-scrollbar-thumb:hover {
-  background: #9ca3af;
+  background: #6b7280;
 }
 
 /* Print styles */
@@ -89,69 +71,43 @@ a {
   }
 }
 
-/* Mobile responsive improvements */
-@media (max-width: 640px) {
-
-  /* Header improvements */
-  .header-title {
-    font-size: 1rem !important;
-    line-height: 1.25rem !important;
-  }
-
-  /* Ensure proper text wrapping on mobile */
-  .truncate-mobile {
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-
-  /* Better button spacing on mobile */
-  .mobile-btn-group {
-    gap: 0.5rem !important;
-  }
-
-  .mobile-btn-group button {
-    padding: 0.5rem 0.75rem !important;
-    font-size: 0.875rem !important;
-  }
-}
-
-/* Custom component styles */
 @layer components {
-  .btn-primary {
-    @apply bg-primary-600 hover:bg-primary-700 text-white font-medium py-2 px-4 rounded-lg transition-colors duration-200;
+  /* The column that holds a page's content, under its header. */
+  .page-main {
+    @apply mx-auto w-full max-w-7xl px-4 py-6 sm:px-6 sm:py-8 lg:px-8;
   }
 
-  .btn-secondary {
-    @apply bg-gray-200 hover:bg-gray-300 text-gray-800 dark:bg-gray-700 dark:hover:bg-gray-600 dark:text-gray-200 font-medium py-2 px-4 rounded-lg transition-colors duration-200;
-  }
-
+  /* Used by the Card component. */
   .card {
-    @apply bg-white dark:bg-gray-800 rounded-lg shadow-md border border-gray-200 dark:border-gray-700 p-6 transition-colors duration-200;
+    @apply rounded-2xl border border-gray-200 bg-white shadow-card;
+  }
+
+  .card-link {
+    @apply transition duration-200 hover:-translate-y-0.5 hover:border-primary-200 hover:shadow-card-hover focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-400;
   }
 
   .input-field {
-    @apply w-full px-3 py-2 border border-gray-300 dark:border-gray-600 dark:bg-gray-700 dark:text-white rounded-md focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-transparent transition-colors duration-200;
+    @apply w-full rounded-xl border border-gray-300 bg-white px-3.5 py-2.5 text-sm text-gray-900 transition-colors duration-200 placeholder:text-gray-400 focus:border-primary-500 focus:outline-none focus:ring-2 focus:ring-primary-500/25 disabled:cursor-not-allowed disabled:bg-gray-50 disabled:text-gray-500;
   }
 
-  .table-header {
-    @apply bg-gray-50 dark:bg-gray-700 text-gray-700 dark:text-gray-200 font-semibold text-sm uppercase tracking-wider transition-colors duration-200;
+  /* The forms plugin draws the arrow on the right, under right-to-left text. */
+  [dir='rtl'] select:not([multiple]) {
+    @apply pl-10 pr-3.5;
+    background-position: left 0.5rem center;
   }
 
-  .table-cell {
-    @apply px-6 py-4 whitespace-nowrap text-sm text-gray-900 dark:text-gray-100 transition-colors duration-200;
+  /* One look for every data table. */
+  table thead th {
+    @apply text-xs font-bold text-gray-500;
+  }
+
+  table tbody tr {
+    @apply transition-colors;
   }
 }
 
-/* Dark mode global styles */
-.dark {
-  color-scheme: dark;
-}
-
-/* Force dark mode on common Tailwind classes */
+/* Dark counterparts of the neutral colours. The coloured tints get theirs in tailwind.config.js. */
 @layer utilities {
-
-  /* Background colors */
   .dark .bg-white {
     @apply !bg-gray-800;
   }
@@ -160,11 +116,16 @@ a {
     @apply !bg-gray-900;
   }
 
-  .dark .bg-gray-100 {
-    @apply !bg-gray-800;
+  .dark .bg-gray-100,
+  .dark .bg-gray-200 {
+    @apply !bg-gray-700;
   }
 
-  /* Text colors */
+  /* A light gray panel inside a card must stay apart from both the card and the page. */
+  .dark .card .bg-gray-50 {
+    background-color: rgb(55 65 81 / 0.45) !important;
+  }
+
   .dark .text-gray-900 {
     @apply !text-gray-100;
   }
@@ -177,15 +138,12 @@ a {
     @apply !text-gray-300;
   }
 
-  .dark .text-gray-600 {
-    @apply !text-gray-400;
-  }
-
+  .dark .text-gray-600,
   .dark .text-gray-500 {
     @apply !text-gray-400;
   }
 
-  /* Border colors */
+  .dark .border-gray-100,
   .dark .border-gray-200 {
     @apply !border-gray-700;
   }
@@ -194,186 +152,29 @@ a {
     @apply !border-gray-600;
   }
 
-  /* Shadow adjustments */
-  .dark .shadow {
-    --tw-shadow: 0 1px 3px 0 rgb(0 0 0 / 0.3), 0 1px 2px -1px rgb(0 0 0 / 0.3);
-    --tw-shadow-colored: 0 1px 3px 0 var(--tw-shadow-color), 0 1px 2px -1px var(--tw-shadow-color);
-    box-shadow: var(--tw-ring-offset-shadow, 0 0 #0000), var(--tw-ring-shadow, 0 0 #0000), var(--tw-shadow);
+  .dark .divide-gray-100 > * + *,
+  .dark .divide-gray-200 > * + * {
+    border-color: rgb(55 65 81) !important;
   }
 
-  .dark .shadow-sm {
-    --tw-shadow: 0 1px 2px 0 rgb(0 0 0 / 0.2);
-    --tw-shadow-colored: 0 1px 2px 0 var(--tw-shadow-color);
-    box-shadow: var(--tw-ring-offset-shadow, 0 0 #0000), var(--tw-ring-shadow, 0 0 #0000), var(--tw-shadow);
-  }
-
-  /* Gradient backgrounds */
-  .dark .from-blue-50 {
-    --tw-gradient-from: #1e3a5f;
-  }
-
-  .dark .to-indigo-100 {
-    --tw-gradient-to: #312e81;
-  }
-
-  /* Amber/warning colors */
-  .dark .bg-amber-50 {
-    @apply !bg-amber-900/30;
-  }
-
-  .dark .border-amber-200 {
-    @apply !border-amber-700;
-  }
-
-  .dark .text-amber-800 {
-    @apply !text-amber-300;
-  }
-
-  .dark .text-amber-700 {
-    @apply !text-amber-400;
-  }
-
-  .dark .text-amber-600 {
-    @apply !text-amber-400;
-  }
-
-  /* Green colors for attendance (present) */
-  .dark .bg-green-50 {
-    @apply !bg-green-900/30;
-  }
-
-  .dark .bg-green-100 {
-    @apply !bg-green-800/50;
-  }
-
-  .dark .text-green-600 {
-    @apply !text-green-400;
-  }
-
-  .dark .text-green-700 {
-    @apply !text-green-400;
-  }
-
-  .dark .text-green-800 {
-    @apply !text-green-300;
-  }
-
-  .dark .border-green-500 {
-    @apply !border-green-400;
-  }
-
-  /* Red colors for attendance (absent) */
-  .dark .bg-red-50 {
-    @apply !bg-red-900/30;
-  }
-
-  .dark .bg-red-100 {
-    @apply !bg-red-800/50;
-  }
-
-  .dark .text-red-600 {
-    @apply !text-red-400;
-  }
-
-  .dark .text-red-700 {
-    @apply !text-red-400;
-  }
-
-  .dark .text-red-800 {
-    @apply !text-red-300;
-  }
-
-  .dark .border-red-500 {
-    @apply !border-red-400;
-  }
-
-  /* Blue colors */
-  .dark .bg-blue-50 {
-    @apply !bg-blue-900/30;
-  }
-
-  .dark .bg-blue-100 {
-    @apply !bg-blue-800/50;
-  }
-
-  .dark .text-blue-600 {
-    @apply !text-blue-400;
-  }
-
-  .dark .text-blue-700 {
-    @apply !text-blue-400;
-  }
-
-  .dark .text-blue-800 {
-    @apply !text-blue-300;
-  }
-
-  .dark .border-blue-200 {
-    @apply !border-blue-700;
-  }
-
-  /* Yellow colors for excused */
-  .dark .bg-yellow-50 {
-    @apply !bg-yellow-900/30;
-  }
-
-  .dark .bg-yellow-100 {
-    @apply !bg-yellow-800/50;
-  }
-
-  .dark .text-yellow-600 {
-    @apply !text-yellow-400;
-  }
-
-  .dark .text-yellow-700 {
-    @apply !text-yellow-400;
-  }
-
-  /* Gray hover states */
   .dark .hover\:bg-gray-50:hover {
     @apply !bg-gray-700;
   }
 
-  /* Input and form elements */
-  .dark input,
+  .dark .hover\:bg-gray-100:hover {
+    @apply !bg-gray-600;
+  }
+
+  /* Checkboxes keep their own colours so that a checked one is visible. */
+  .dark input:not([type='checkbox']):not([type='radio']),
   .dark select,
-  .dark textarea {
+  .dark textarea,
+  .dark .input-field {
     @apply !bg-gray-700 !text-gray-100 !border-gray-600;
   }
 
   .dark input::placeholder,
   .dark textarea::placeholder {
     @apply !text-gray-400;
-  }
-
-  /* Divide colors */
-  .dark .divide-gray-200>*+* {
-    border-color: rgb(55 65 81) !important;
-  }
-
-  /* Gray gradient colors for monthly statistics cards */
-  .dark .from-gray-50 {
-    --tw-gradient-from: #1f2937 var(--tw-gradient-from-position);
-    --tw-gradient-to: rgb(31 41 55 / 0) var(--tw-gradient-to-position);
-    --tw-gradient-stops: var(--tw-gradient-from), var(--tw-gradient-to);
-  }
-
-  .dark .to-gray-100 {
-    --tw-gradient-to: #374151 var(--tw-gradient-to-position);
-  }
-
-  .dark .to-gray-50 {
-    --tw-gradient-to: #1f2937 var(--tw-gradient-to-position);
-  }
-
-  /* Green gradient colors for streaks */
-  .dark .from-green-50 {
-    --tw-gradient-from: rgba(22, 101, 52, 0.3) var(--tw-gradient-from-position);
-    --tw-gradient-to: rgb(22 101 52 / 0) var(--tw-gradient-to-position);
-    --tw-gradient-stops: var(--tw-gradient-from), var(--tw-gradient-to);
-  }
-
-  .dark .to-blue-50 {
-    --tw-gradient-to: rgba(30, 58, 138, 0.3) var(--tw-gradient-to-position);
   }
 }

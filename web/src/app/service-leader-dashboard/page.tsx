@@ -2,17 +2,26 @@
 
 export const dynamic = 'force-dynamic'
 
-
-
-
 import { useState, useEffect } from 'react'
 import { EnhancedStorage } from '@/utils/storage'
 import { useAuth } from '@/context/AuthContextSimple'
 import { useRouter } from 'next/navigation'
 import Link from 'next/link'
 import { API_BASE_URL, api } from '@/services/api'
-import PageBackButton from '@/components/ui/PageBackButton'
 import { ButtonLoader, PageLoader } from '@/components/ui/Loader'
+import {
+  ChartBarIcon,
+  CheckCircleIcon,
+  ExclamationTriangleIcon,
+  PhoneIcon,
+  PresentationChartLineIcon,
+  StarIcon,
+  TrophyIcon,
+  UserGroupIcon,
+} from '@heroicons/react/24/outline'
+import PageHeader from '@/components/ui/PageHeader'
+import Button, { type Icon } from '@/components/ui/Button'
+import Card, { IconTile, StatCard, type Tone } from '@/components/ui/Card'
 
 interface DashboardStats {
   children: {
@@ -47,6 +56,26 @@ const getPreviousFridayDate = () => {
   }
 
   return current.toISOString().split('T')[0]
+}
+
+function QuickLink({ href, icon, tone, title, text, value }: {
+  href: string
+  icon: Icon
+  tone: Tone
+  title: string
+  text: string
+  value: string
+}) {
+  return (
+    <Link href={href} className="card card-link flex items-start gap-4 p-5">
+      <IconTile icon={icon} tone={tone} />
+      <span className="min-w-0">
+        <span className="block font-bold text-gray-900">{title}</span>
+        <span className="mt-1 block text-sm text-gray-500">{text}</span>
+        <span className="mt-2 block text-xl font-bold text-gray-900">{value}</span>
+      </span>
+    </Link>
+  )
 }
 
 export default function ServiceLeaderDashboard() {
@@ -200,135 +229,75 @@ export default function ServiceLeaderDashboard() {
   }
 
   return (
-    <div className="p-6" dir="rtl">
-      <div className="mb-6">
-        <PageBackButton className="mb-3" />
-        <h1 className="text-3xl font-bold text-gray-900 text-right">لوحة تحكم أمين الخدمة</h1>
-        <p className="text-gray-600 text-right mt-2">نظرة شاملة على إحصائيات الخدمة والحضور</p>
-      </div>
+    <div className="min-h-screen bg-gray-50" dir="rtl">
+      <PageHeader title="لوحة تحكم أمين الخدمة" subtitle="نظرة شاملة على إحصائيات الخدمة والحضور" icon={PresentationChartLineIcon} />
+
+      <main className="page-main">
 
       {error && (
-        <div className="bg-red-50 border border-red-200 text-red-600 px-4 py-3 rounded-lg mb-6 text-right">
+        <div className="bg-red-50 border border-red-200 text-red-600 px-4 py-3 rounded-xl mb-6 text-right">
           {error}
         </div>
       )}
 
       {/* إحصائيات سريعة */}
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-8">
-        <div className="bg-white p-6 rounded-lg shadow hover:shadow-md transition-shadow">
-          <div className="text-center">
-            <div className="w-12 h-12 bg-blue-500 rounded-lg flex items-center justify-center mx-auto mb-4">
-              <span className="text-white text-xl">👶</span>
-            </div>
-            <div className="text-2xl font-bold text-gray-900">{stats.children.total}</div>
-            <div className="text-sm text-gray-600">إجمالي الأطفال</div>
-            <div className="text-xs text-blue-600 mt-1">
-              حاضر اليوم: {stats.children.present} ({stats.children.attendanceRate.toFixed(1)}%)
-            </div>
-          </div>
-        </div>
+      <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4 mb-8">
+        <StatCard icon={UserGroupIcon} tone="primary" label="إجمالي الأطفال" value={stats.children.total} hint={<>حاضر اليوم: {stats.children.present} ({stats.children.attendanceRate.toFixed(1)}%)</>} />
 
-        <div className="bg-white p-6 rounded-lg shadow hover:shadow-md transition-shadow">
-          <div className="text-center">
-            <div className="w-12 h-12 bg-green-500 rounded-lg flex items-center justify-center mx-auto mb-4">
-              <span className="text-white text-xl">👥</span>
-            </div>
-            <div className="text-2xl font-bold text-gray-900">{stats.servants.total}</div>
-            <div className="text-sm text-gray-600">إجمالي الخدام</div>
-            <div className="text-xs text-green-600 mt-1">
-              حاضر اليوم: {stats.servants.present} ({stats.servants.attendanceRate.toFixed(1)}%)
-            </div>
-          </div>
-        </div>
+        <StatCard icon={UserGroupIcon} tone="success" label="إجمالي الخدام" value={stats.servants.total} hint={<>حاضر اليوم: {stats.servants.present} ({stats.servants.attendanceRate.toFixed(1)}%)</>} />
 
-        <div className="bg-white p-6 rounded-lg shadow hover:shadow-md transition-shadow">
-          <div className="text-center">
-            <div className="w-12 h-12 bg-purple-500 rounded-lg flex items-center justify-center mx-auto mb-4">
-              <span className="text-white text-xl">🏆</span>
-            </div>
-            <div className="text-2xl font-bold text-gray-900">{stats.consecutive.children}</div>
-            <div className="text-sm text-gray-600">أطفال مواظبون</div>
-            <div className="text-xs text-purple-600 mt-1">
-              متوسط: {stats.consecutive.averageWeeks.toFixed(1)} أسبوع
-            </div>
-          </div>
-        </div>
+        <StatCard icon={TrophyIcon} tone="gold" label="أطفال مواظبون" value={stats.consecutive.children} hint={<>متوسط: {stats.consecutive.averageWeeks.toFixed(1)} أسبوع</>} />
 
-        <div className="bg-white p-6 rounded-lg shadow hover:shadow-md transition-shadow">
-          <div className="text-center">
-            <div className={`w-12 h-12 ${stats.servants.needingFollowUp > 0 ? 'bg-red-500' : 'bg-green-500'} rounded-lg flex items-center justify-center mx-auto mb-4`}>
-              <span className="text-white text-xl">{stats.servants.needingFollowUp > 0 ? '⚠️' : '✅'}</span>
-            </div>
-            <div className="text-2xl font-bold text-gray-900">{stats.servants.needingFollowUp}</div>
-            <div className="text-sm text-gray-600">خدام يحتاجون متابعة</div>
-            <div className={`text-xs mt-1 ${stats.servants.needingFollowUp > 0 ? 'text-red-600' : 'text-green-600'}`}>
-              {stats.servants.needingFollowUp > 0 ? 'يحتاج اهتمام' : 'كله تمام'}
-            </div>
-          </div>
-        </div>
+        <StatCard
+          icon={stats.servants.needingFollowUp > 0 ? ExclamationTriangleIcon : CheckCircleIcon}
+          tone={stats.servants.needingFollowUp > 0 ? 'danger' : 'success'}
+          label="خدام يحتاجون متابعة"
+          value={stats.servants.needingFollowUp}
+          hint={stats.servants.needingFollowUp > 0 ? 'يحتاج اهتمام' : 'كله تمام'}
+        />
       </div>
 
       {/* الروابط السريعة */}
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-8">
-        <Link href="/consecutive-attendance" className="block">
-          <div className="bg-gradient-to-r from-blue-500 to-blue-600 p-6 rounded-lg shadow hover:shadow-md transition-shadow text-white">
-            <div className="flex items-center justify-between">
-              <div>
-                <h3 className="text-lg font-bold">المواظبون على الحضور</h3>
-                <p className="text-blue-100 text-sm mt-1">الأطفال الملتزمون بالحضور 4 أسابيع متتالية</p>
-                <div className="text-2xl font-bold mt-2">{stats.consecutive.children} طفل</div>
-              </div>
-              <div className="text-3xl">🏆</div>
-            </div>
-          </div>
-        </Link>
+        <QuickLink
+          href="/consecutive-attendance"
+          icon={TrophyIcon}
+          tone="gold"
+          title="المواظبون على الحضور"
+          text="الأطفال الملتزمون بالحضور 4 أسابيع متتالية"
+          value={`${stats.consecutive.children} طفل`}
+        />
 
-        <Link href="/servants-consecutive-attendance" className="block">
-          <div className="bg-gradient-to-r from-purple-500 to-pink-500 p-6 rounded-lg shadow hover:shadow-md transition-shadow text-white">
-            <div className="flex items-center justify-between">
-              <div>
-                <h3 className="text-lg font-bold">مواظبة الخدام المتتالية</h3>
-                <p className="text-purple-100 text-sm mt-1">الخدام الملتزمون بالحضور 4 أسابيع متتالية أو أكثر</p>
-                <div className="text-2xl font-bold mt-2">
-                  {stats.consecutiveServants || 0} خادم
-                </div>
-              </div>
-              <div className="text-3xl">👥</div>
-            </div>
-          </div>
-        </Link>
+        <QuickLink
+          href="/servants-consecutive-attendance"
+          icon={StarIcon}
+          tone="gold"
+          title="مواظبة الخدام المتتالية"
+          text="الخدام الملتزمون بالحضور 4 أسابيع متتالية أو أكثر"
+          value={`${stats.consecutiveServants || 0} خادم`}
+        />
 
-        <Link href="/servants-follow-up" className="block">
-          <div className={`bg-gradient-to-r ${stats.servants.needingFollowUp > 0 ? 'from-red-500 to-red-600' : 'from-green-500 to-green-600'} p-6 rounded-lg shadow hover:shadow-md transition-shadow text-white`}>
-            <div className="flex items-center justify-between">
-              <div>
-                <h3 className="text-lg font-bold">متابعة الخدام</h3>
-                <p className={`${stats.servants.needingFollowUp > 0 ? 'text-red-100' : 'text-green-100'} text-sm mt-1`}>
-                  الخدام الذين يحتاجون للمتابعة والاتصال
-                </p>
-                <div className="text-2xl font-bold mt-2">{stats.servants.needingFollowUp} خادم</div>
-              </div>
-              <div className="text-3xl">{stats.servants.needingFollowUp > 0 ? '📞' : '✅'}</div>
-            </div>
-          </div>
-        </Link>
+        <QuickLink
+          href="/servants-follow-up"
+          icon={PhoneIcon}
+          tone={stats.servants.needingFollowUp > 0 ? 'danger' : 'success'}
+          title="متابعة الخدام"
+          text="الخدام الذين يحتاجون للمتابعة والاتصال"
+          value={`${stats.servants.needingFollowUp} خادم`}
+        />
 
-        <Link href="/statistics" className="block">
-          <div className="bg-gradient-to-r from-indigo-500 to-indigo-600 p-6 rounded-lg shadow hover:shadow-md transition-shadow text-white">
-            <div className="flex items-center justify-between">
-              <div>
-                <h3 className="text-lg font-bold">الإحصائيات التفصيلية</h3>
-                <p className="text-indigo-100 text-sm mt-1">تقارير شاملة عن الحضور والفصول</p>
-                <div className="text-2xl font-bold mt-2">{stats.children.attendanceRate.toFixed(1)}%</div>
-              </div>
-              <div className="text-3xl">📊</div>
-            </div>
-          </div>
-        </Link>
+        <QuickLink
+          href="/statistics"
+          icon={ChartBarIcon}
+          tone="primary"
+          title="الإحصائيات التفصيلية"
+          text="تقارير شاملة عن الحضور والفصول"
+          value={`${stats.children.attendanceRate.toFixed(1)}%`}
+        />
       </div>
 
       {/* إعادة تعيين مواظبة الأطفال */}
-      <div className="bg-white p-6 rounded-lg shadow mb-8">
+      <Card className="mb-8">
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-4 items-end">
           <div className="lg:col-span-2">
             <h2 className="text-lg font-bold text-gray-900 text-right mb-2">إعادة تعيين مواظبة الأطفال</h2>
@@ -344,39 +313,31 @@ export default function ServiceLeaderDashboard() {
               type="date"
               value={resetDate}
               onChange={(event) => setResetDate(event.target.value)}
-              className="border border-gray-300 rounded-lg px-3 py-2 text-right w-full"
+              className="input-field"
               title="تاريخ الريسيت"
             />
           </div>
-          <button
-            onClick={handleResetAllClasses}
-            disabled={resetLoading}
-            className="bg-red-600 text-white px-6 py-2 rounded-lg hover:bg-red-700 disabled:opacity-50 transition-colors lg:col-start-3"
-          >
+          <Button variant="danger" className="lg:col-start-3" onClick={handleResetAllClasses} disabled={resetLoading}>
             {resetLoading ? <ButtonLoader>جاري إعادة التعيين...</ButtonLoader> : 'إعادة تعيين كل الفصول'}
-          </button>
+          </Button>
         </div>
-      </div>
+      </Card>
 
       {/* تحديث البيانات */}
-      <div className="bg-white p-4 rounded-lg shadow mb-6">
+      <Card padding="sm" className="mb-6">
         <div className="flex justify-between items-center">
-          <button
-            onClick={fetchDashboardData}
-            disabled={loading}
-            className="bg-blue-600 text-white px-6 py-2 rounded-lg hover:bg-blue-700 disabled:opacity-50 transition-colors"
-          >
+          <Button onClick={fetchDashboardData} disabled={loading}>
             {loading ? <ButtonLoader>جاري التحديث...</ButtonLoader> : 'تحديث البيانات'}
-          </button>
+          </Button>
           <div className="text-sm text-gray-600">
             آخر تحديث: {new Date().toLocaleTimeString('ar-EG')}
           </div>
         </div>
-      </div>
+      </Card>
 
       {/* ملخص الحالة */}
       <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-        <div className="bg-white p-6 rounded-lg shadow">
+        <Card>
           <h3 className="text-lg font-bold text-gray-900 mb-4 text-right">حالة الأطفال</h3>
           <div className="space-y-4">
             <div className="flex justify-between items-center">
@@ -386,7 +347,7 @@ export default function ServiceLeaderDashboard() {
                   <div 
                     className={`h-2 rounded-full transition-all duration-300 ${
                       stats.children.attendanceRate >= 80 ? 'bg-green-500' : 
-                      stats.children.attendanceRate >= 60 ? 'bg-yellow-500' : 'bg-red-500'
+                      stats.children.attendanceRate >= 60 ? 'bg-amber-500' : 'bg-red-500'
                     }`}
                     style={{ width: `${stats.children.attendanceRate}%` }}
                   ></div>
@@ -404,14 +365,14 @@ export default function ServiceLeaderDashboard() {
             
             <div className="flex justify-between items-center">
               <span className="text-sm text-gray-600">الحاضرون اليوم</span>
-              <span className="text-sm font-medium text-blue-600">
+              <span className="text-sm font-medium text-primary-600">
                 {stats.children.present} من {stats.children.total}
               </span>
             </div>
           </div>
-        </div>
+        </Card>
 
-        <div className="bg-white p-6 rounded-lg shadow">
+        <Card>
           <h3 className="text-lg font-bold text-gray-900 mb-4 text-right">حالة الخدام</h3>
           <div className="space-y-4">
             <div className="flex justify-between items-center">
@@ -421,7 +382,7 @@ export default function ServiceLeaderDashboard() {
                   <div 
                     className={`h-2 rounded-full transition-all duration-300 ${
                       stats.servants.attendanceRate >= 80 ? 'bg-green-500' : 
-                      stats.servants.attendanceRate >= 60 ? 'bg-yellow-500' : 'bg-red-500'
+                      stats.servants.attendanceRate >= 60 ? 'bg-amber-500' : 'bg-red-500'
                     }`}
                     style={{ width: `${stats.servants.attendanceRate}%` }}
                   ></div>
@@ -439,35 +400,35 @@ export default function ServiceLeaderDashboard() {
             
             <div className="flex justify-between items-center">
               <span className="text-sm text-gray-600">الحاضرون اليوم</span>
-              <span className="text-sm font-medium text-blue-600">
+              <span className="text-sm font-medium text-primary-600">
                 {stats.servants.present} من {stats.servants.total}
               </span>
             </div>
           </div>
-        </div>
+        </Card>
       </div>
 
       {/* تنبيهات */}
       {(stats.servants.needingFollowUp > 0 || stats.children.attendanceRate < 70) && (
-        <div className="bg-yellow-50 border border-yellow-200 rounded-lg p-6 mt-6">
-          <h3 className="text-lg font-bold text-yellow-800 mb-3 text-right">تنبيهات تحتاج اهتمام</h3>
+        <div className="bg-amber-50 border border-amber-200 rounded-xl p-6 mt-6">
+          <h3 className="text-lg font-bold text-amber-800 mb-3 text-right">تنبيهات تحتاج اهتمام</h3>
           <div className="space-y-2">
             {stats.servants.needingFollowUp > 0 && (
               <div className="flex items-center justify-between text-sm">
-                <span className="text-yellow-700">
+                <span className="text-amber-700">
                   يوجد {stats.servants.needingFollowUp} خدام يحتاجون متابعة عاجلة
                 </span>
-                <Link href="/servants-follow-up" className="text-yellow-800 hover:text-yellow-900 underline">
+                <Link href="/servants-follow-up" className="text-amber-800 hover:text-amber-900 underline">
                   عرض التفاصيل
                 </Link>
               </div>
             )}
             {stats.children.attendanceRate < 70 && (
               <div className="flex items-center justify-between text-sm">
-                <span className="text-yellow-700">
+                <span className="text-amber-700">
                   معدل حضور الأطفال منخفض ({stats.children.attendanceRate.toFixed(1)}%)
                 </span>
-                <Link href="/statistics" className="text-yellow-800 hover:text-yellow-900 underline">
+                <Link href="/statistics" className="text-amber-800 hover:text-amber-900 underline">
                   عرض الإحصائيات
                 </Link>
               </div>
@@ -475,6 +436,7 @@ export default function ServiceLeaderDashboard() {
           </div>
         </div>
       )}
+      </main>
     </div>
   )
 }

@@ -2,30 +2,33 @@
 
 export const dynamic = 'force-dynamic'
 
-
-
-
 import { useState, useEffect } from 'react'
 import { useAuth } from '@/context/AuthContextSimple'
 import { useRouter } from 'next/navigation'
 import { toast } from 'react-hot-toast'
-import PageBackButton from '@/components/ui/PageBackButton'
-import { 
-  ChartBarIcon,
-  MagnifyingGlassIcon,
-  CalendarDaysIcon,
-  TrophyIcon,
-  XMarkIcon,
-  CheckCircleIcon,
-  XCircleIcon,
-  ClockIcon
-} from '@heroicons/react/24/outline'
 import { PageLoader, SectionLoader } from '@/components/ui/Loader'
 import ChildAvatar from '@/components/ChildAvatar'
 import { useChildPages } from '@/hooks/useChildPages'
 import ChildPagination from '@/components/ui/ChildPagination'
 import { statisticsAPI } from '@/services/api'
 import styles from './page.module.css'
+import {
+  ArrowPathIcon,
+  CalendarDaysIcon,
+  ChartBarIcon,
+  CheckCircleIcon,
+  ClipboardDocumentListIcon,
+  ClockIcon,
+  DocumentTextIcon,
+  MagnifyingGlassIcon,
+  PhoneIcon,
+  TrophyIcon,
+  XCircleIcon,
+} from '@heroicons/react/24/outline'
+import PageHeader from '@/components/ui/PageHeader'
+import Button from '@/components/ui/Button'
+import Card, { IconText } from '@/components/ui/Card'
+import Modal from '@/components/ui/Modal'
 
 interface Child {
   _id: string
@@ -202,33 +205,17 @@ export default function IndividualTrackingPage() {
   return (
     <div className="min-h-screen bg-gray-50">
       {/* Header */}
-      <header className="bg-white shadow-sm border-b">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="flex justify-between items-center h-16">
-            <div className="flex items-center min-w-0 flex-1">
-              <PageBackButton className="ml-4" />
-              <h1 className="text-lg sm:text-xl font-semibold text-gray-900 truncate">
-                <span className="hidden sm:inline">المتابعة الفردية للأطفال</span>
-                <span className="sm:hidden">المتابعة الفردية</span>
-                {user?.assignedClass && (
-                  <span className="text-blue-600 font-medium text-base"> - {user.assignedClass.name}</span>
-                )}
-              </h1>
-            </div>
-            <div className="flex items-center space-x-2 space-x-reverse">
-              <ChartBarIcon className="w-5 h-5 sm:w-6 sm:h-6 text-blue-600 ml-1 sm:ml-2" />
-              <span className="text-sm text-gray-600 whitespace-nowrap">
-                {loading ? '…' : groups.reduce((n, group) => n + group.count, 0)} طفل
-              </span>
-            </div>
-          </div>
-        </div>
-      </header>
+      <PageHeader
+        title="المتابعة الفردية للأطفال"
+        icon={ChartBarIcon}
+        className={user?.assignedClass?.name}
+        meta={`${loading ? '…' : groups.reduce((n, group) => n + group.count, 0)} طفل`}
+      />
 
       {/* Main Content */}
-      <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+      <main className="page-main">
         {/* Search */}
-        <div className="bg-white p-6 rounded-lg shadow mb-6">
+        <Card className="mb-6">
           <div className="flex items-center">
             <div className="relative flex-1">
               <MagnifyingGlassIcon className="w-5 h-5 absolute right-3 top-3 text-gray-400" />
@@ -238,22 +225,22 @@ export default function IndividualTrackingPage() {
                 maxLength={100}
                 value={searchTerm}
                 onChange={(e) => setSearchTerm(e.target.value)}
-                className="w-full pl-3 pr-10 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
+                className="input-field pr-10"
               />
             </div>
           </div>
-        </div>
+        </Card>
 
         {/* Children Grid */}
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
-          {error ? <p role="alert">تعذر تحميل الأطفال. <button onClick={() => refresh()}>إعادة المحاولة</button></p>
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+          {error ? <p role="alert">تعذر تحميل الأطفال. <Button variant="secondary" size="sm" className="mr-2" icon={ArrowPathIcon} onClick={() => refresh()}>إعادة المحاولة</Button></p>
             : loading ? <SectionLoader message="جاري تحميل الأطفال..." className="col-span-full" /> : filteredChildren.length === 0 ? (
             <div className="col-span-full text-center py-12">
               <p className="text-gray-500 text-lg">لا توجد أطفال متاحين</p>
             </div>
           ) : (
             filteredChildren.map((child) => (
-              <div key={child._id} className={`bg-white rounded-lg shadow hover:shadow-md transition-shadow ${styles.childCard}`}>
+              <div key={child._id} className={`card transition-shadow hover:shadow-card-hover ${styles.childCard}`}>
                 <div className="p-4">
                   <div className="flex items-center gap-3 mb-3">
                     {/* Child Image */}
@@ -261,26 +248,24 @@ export default function IndividualTrackingPage() {
                     <div className="flex-1 min-w-0">
                       <h3 className="font-medium text-gray-900 truncate">{child.name}</h3>
                     </div>
-                    <button
+                    <Button
+                      variant="soft"
+                      size="sm"
+                      className="flex-shrink-0"
                       onClick={() => loadChildStatistics(child)}
-                      className="flex items-center px-3 py-1 bg-blue-100 text-blue-700 rounded-md hover:bg-blue-200 transition-colors text-sm flex-shrink-0"
                       title="عرض الإحصائيات"
                     >
-                      <ChartBarIcon className="w-4 h-4 ml-1" />
+                      <ChartBarIcon className="w-4 h-4" />
                       إحصائيات
-                    </button>
+                    </Button>
                   </div>
                   
                   {child.phone && (
-                    <p className="text-sm text-gray-600 mb-2">
-                      📞 {child.phone}
-                    </p>
+                    <p className="text-sm text-gray-600 mb-2"><IconText icon={PhoneIcon}>{child.phone}</IconText></p>
                   )}
                   
                   {child.notes && (
-                    <p className="text-sm text-gray-500 truncate">
-                      📝 {child.notes}
-                    </p>
+                    <p className="text-sm text-gray-500 truncate"><IconText icon={DocumentTextIcon}>{child.notes}</IconText></p>
                   )}
                 </div>
               </div>
@@ -292,26 +277,19 @@ export default function IndividualTrackingPage() {
 
       {/* Statistics Modal */}
       {showStatsModal && (
-        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
-          <div className={`bg-white rounded-lg shadow-lg w-full max-w-4xl max-h-screen overflow-y-auto ${styles.modalContent}`}>
-            <div className="p-6">
+        <Modal
+          open
+          size="xl"
+          title={
+            <span className="flex items-center gap-3">
+              <ChildAvatar name={selectedChild?.name || ''} image={selectedChild?.image} />
+              إحصائيات {selectedChild?.name}
+            </span>
+          }
+          onClose={closeStatsModal}
+        >
               {/* Modal Header */}
-              <div className="flex justify-between items-center mb-6">
-                <div className="flex items-center gap-4">
-                  {/* Child Image in Modal */}
-                  <ChildAvatar name={selectedChild?.name || ''} image={selectedChild?.image} size="xl" />
-                  <h2 className="text-xl font-semibold text-gray-900">
-                    إحصائيات {selectedChild?.name}
-                  </h2>
-                </div>
-                <button
-                  onClick={closeStatsModal}
-                  className="text-gray-400 hover:text-gray-600 text-2xl leading-none"
-                  title="إغلاق"
-                >
-                  <XMarkIcon className="w-6 h-6" />
-                </button>
-              </div>
+              
 
               {statsLoading ? (
                 <SectionLoader message="جاري تحميل الإحصائيات..." />
@@ -319,7 +297,7 @@ export default function IndividualTrackingPage() {
                 <div className="space-y-6">
                   {/* Summary Cards */}
                   <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
-                    <div className={`bg-green-50 p-4 rounded-lg ${styles.statsCard}`}>
+                    <div className={`bg-green-50 p-4 rounded-xl ${styles.statsCard}`}>
                       <div className="flex items-center">
                         <CheckCircleIcon className="w-8 h-8 text-green-600 ml-3" />
                         <div>
@@ -331,7 +309,7 @@ export default function IndividualTrackingPage() {
                       </div>
                     </div>
 
-                    <div className={`bg-red-50 p-4 rounded-lg ${styles.statsCard}`}>
+                    <div className={`bg-red-50 p-4 rounded-xl ${styles.statsCard}`}>
                       <div className="flex items-center">
                         <XCircleIcon className="w-8 h-8 text-red-600 ml-3" />
                         <div>
@@ -343,24 +321,24 @@ export default function IndividualTrackingPage() {
                       </div>
                     </div>
 
-                    <div className={`bg-blue-50 p-4 rounded-lg ${styles.statsCard}`}>
+                    <div className={`bg-primary-50 p-4 rounded-xl ${styles.statsCard}`}>
                       <div className="flex items-center">
-                        <ChartBarIcon className="w-8 h-8 text-blue-600 ml-3" />
+                        <ChartBarIcon className="w-8 h-8 text-primary-600 ml-3" />
                         <div>
                           <p className="text-sm text-gray-600">نسبة الحضور</p>
-                          <p className="text-2xl font-bold text-blue-700">
+                          <p className="text-2xl font-bold text-primary-700">
                             {childStats.summary.attendanceRate}%
                           </p>
                         </div>
                       </div>
                     </div>
 
-                    <div className={`bg-yellow-50 p-4 rounded-lg ${styles.statsCard}`}>
+                    <div className={`bg-amber-50 p-4 rounded-xl ${styles.statsCard}`}>
                       <div className="flex items-center">
-                        <TrophyIcon className="w-8 h-8 text-yellow-600 ml-3" />
+                        <TrophyIcon className="w-8 h-8 text-amber-600 ml-3" />
                         <div>
                           <p className="text-sm text-gray-600">أطول مواظبة</p>
-                          <p className="text-2xl font-bold text-yellow-700">
+                          <p className="text-2xl font-bold text-amber-700">
                             {childStats.summary.maxPresentStreak} أسبوع
                           </p>
                         </div>
@@ -370,25 +348,23 @@ export default function IndividualTrackingPage() {
 
                   {/* Total Records Badge */}
                   <div className="text-center">
-                    <span className="inline-flex items-center px-4 py-2 bg-gray-100 text-gray-800 rounded-full text-sm font-medium">
-                      📋 إجمالي السجلات: {childStats.summary.totalRecords}
-                    </span>
+                    <span className="inline-flex items-center px-4 py-2 bg-gray-100 text-gray-800 rounded-full text-sm font-medium"><IconText icon={ClipboardDocumentListIcon}>إجمالي السجلات: {childStats.summary.totalRecords}</IconText></span>
                   </div>
 
                   {/* Current Streak */}
                   {childStats.summary.currentStreakType === 'present' && (
-                    <div className="bg-gradient-to-r from-green-50 to-blue-50 p-4 rounded-lg border-l-4 border-green-500">
+                    <div className="rounded-xl bg-green-50 p-4">
                       <div className="flex items-center">
                         <TrophyIcon className="w-6 h-6 text-green-600 ml-2" />
                         <p className="text-lg font-semibold text-gray-800">
-                          المواظبة الحالية: {childStats.summary.currentStreak} أسبوع متتالي 🎉
+                          المواظبة الحالية: {childStats.summary.currentStreak} أسبوع متتالي
                         </p>
                       </div>
                     </div>
                   )}
 
                   {/* Recent Activity */}
-                  <div className="bg-white border rounded-lg">
+                  <div className="bg-white border rounded-xl">
                     <div className="p-4 border-b">
                       <div className="flex flex-col gap-4">
                         <div className="flex items-center justify-between">
@@ -404,7 +380,7 @@ export default function IndividualTrackingPage() {
                             onClick={() => setActivityFilter('all')}
                             className={`px-3 py-1 rounded-full text-sm font-medium transition-colors ${
                               activityFilter === 'all' 
-                                ? 'bg-blue-500 text-white' 
+                                ? 'bg-primary-500 text-white' 
                                 : 'bg-gray-100 text-gray-700 hover:bg-gray-200'
                             }`}
                           >
@@ -417,9 +393,7 @@ export default function IndividualTrackingPage() {
                                 ? 'bg-green-500 text-white' 
                                 : 'bg-green-100 text-green-700 hover:bg-green-200'
                             }`}
-                          >
-                            ✅ حضور ({getActivityStats().present})
-                          </button>
+                          ><IconText icon={CheckCircleIcon}>حضور ({getActivityStats().present})</IconText></button>
                           <button
                             onClick={() => setActivityFilter('absent')}
                             className={`px-3 py-1 rounded-full text-sm font-medium transition-colors ${
@@ -427,20 +401,16 @@ export default function IndividualTrackingPage() {
                                 ? 'bg-red-500 text-white' 
                                 : 'bg-red-100 text-red-700 hover:bg-red-200'
                             }`}
-                          >
-                            ❌ غياب ({getActivityStats().absent})
-                          </button>
+                          ><IconText icon={XCircleIcon}>غياب ({getActivityStats().absent})</IconText></button>
                           {getActivityStats().late > 0 && (
                             <button
                               onClick={() => setActivityFilter('late')}
                               className={`px-3 py-1 rounded-full text-sm font-medium transition-colors ${
                                 activityFilter === 'late' 
-                                  ? 'bg-yellow-500 text-white' 
-                                  : 'bg-yellow-100 text-yellow-700 hover:bg-yellow-200'
+                                  ? 'bg-amber-500 text-white' 
+                                  : 'bg-amber-100 text-amber-700 hover:bg-amber-200'
                               }`}
-                            >
-                              ⏰ تأخير ({getActivityStats().late})
-                            </button>
+                            ><IconText icon={ClockIcon}>تأخير ({getActivityStats().late})</IconText></button>
                           )}
                         </div>
                       </div>
@@ -449,22 +419,16 @@ export default function IndividualTrackingPage() {
                       {getFilteredActivities().length > 0 ? (
                         <div className="space-y-6 max-h-96 overflow-y-auto">
                           {getGroupedActivities().map((monthGroup, monthIndex) => (
-                            <div key={monthIndex} className="border border-gray-200 rounded-lg overflow-hidden">
+                            <div key={monthIndex} className="border border-gray-200 rounded-xl overflow-hidden">
                               {/* Month Header */}
                               <div className="bg-gray-50 px-4 py-2 border-b">
                                 <div className="flex items-center justify-between">
                                   <h4 className="font-medium text-gray-900">{monthGroup.month}</h4>
                                   <div className="flex items-center gap-4 text-sm">
-                                    <span className="text-green-600">
-                                      ✅ {monthGroup.activities.filter(a => a.status === 'present').length}
-                                    </span>
-                                    <span className="text-red-600">
-                                      ❌ {monthGroup.activities.filter(a => a.status === 'absent').length}
-                                    </span>
+                                    <span className="text-green-600"><IconText icon={CheckCircleIcon}>{monthGroup.activities.filter(a => a.status === 'present').length}</IconText></span>
+                                    <span className="text-red-600"><IconText icon={XCircleIcon}>{monthGroup.activities.filter(a => a.status === 'absent').length}</IconText></span>
                                     {monthGroup.activities.filter(a => a.status === 'late').length > 0 && (
-                                      <span className="text-yellow-600">
-                                        ⏰ {monthGroup.activities.filter(a => a.status === 'late').length}
-                                      </span>
+                                      <span className="text-amber-600"><IconText icon={ClockIcon}>{monthGroup.activities.filter(a => a.status === 'late').length}</IconText></span>
                                     )}
                                     <span className="text-gray-600 font-medium">
                                       المجموع: {monthGroup.activities.length}
@@ -479,7 +443,7 @@ export default function IndividualTrackingPage() {
                                   <div key={index} className={`flex items-center justify-between py-3 px-4 hover:bg-gray-50 transition-colors ${
                                     activity.status === 'present' ? 'border-r-4 border-green-500' :
                                     activity.status === 'absent' ? 'border-r-4 border-red-500' :
-                                    'border-r-4 border-yellow-500'
+                                    'border-r-4 border-amber-500'
                                   }`}>
                                     <div className="flex items-center">
                                       {activity.status === 'present' ? (
@@ -487,12 +451,12 @@ export default function IndividualTrackingPage() {
                                       ) : activity.status === 'absent' ? (
                                         <XCircleIcon className="w-5 h-5 text-red-600 ml-3" />
                                       ) : (
-                                        <ClockIcon className="w-5 h-5 text-yellow-600 ml-3" />
+                                        <ClockIcon className="w-5 h-5 text-amber-600 ml-3" />
                                       )}
                                       <div>
                                         <span className="text-sm font-medium block">
-                                          {activity.status === 'present' ? '✅ حضر' : 
-                                           activity.status === 'absent' ? '❌ غاب' : '⏰ متأخر'}
+                                          {activity.status === 'present' ? 'حضر' : 
+                                           activity.status === 'absent' ? 'غاب' : 'متأخر'}
                                         </span>
                                         <span className="text-xs text-gray-500">
                                           {new Date(activity.date).toLocaleDateString('ar-EG', {
@@ -540,12 +504,9 @@ export default function IndividualTrackingPage() {
                                 {activityFilter === 'absent' && 'لا توجد سجلات غياب'}
                                 {activityFilter === 'late' && 'لا توجد سجلات تأخير'}
                               </p>
-                              <button
-                                onClick={() => setActivityFilter('all')}
-                                className="mt-2 px-3 py-1 bg-blue-100 text-blue-700 rounded text-sm hover:bg-blue-200"
-                              >
+                              <Button variant="soft" size="sm" className="mt-2" onClick={() => setActivityFilter('all')}>
                                 عرض جميع السجلات
-                              </button>
+                              </Button>
                             </>
                           )}
                         </div>
@@ -555,7 +516,7 @@ export default function IndividualTrackingPage() {
 
                   {/* Monthly Breakdown */}
                   {childStats.monthlyBreakdown && childStats.monthlyBreakdown.length > 0 && (
-                    <div className="bg-white border rounded-lg">
+                    <div className="bg-white border rounded-xl">
                       <div className="p-4 border-b">
                         <h3 className="text-lg font-medium text-gray-900 flex items-center">
                           <ChartBarIcon className="w-5 h-5 ml-2" />
@@ -565,7 +526,7 @@ export default function IndividualTrackingPage() {
                       <div className="p-4">
                         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
                           {childStats.monthlyBreakdown.map((month, index) => (
-                            <div key={index} className="bg-gradient-to-br from-gray-50 to-gray-100 p-4 rounded-lg border">
+                            <div key={index} className="bg-gray-50 p-4 rounded-xl border">
                               <h4 className="font-bold text-gray-900 mb-3 text-center">{month.monthName}</h4>
                               <div className="space-y-2">
                                 <div className="flex justify-between items-center">
@@ -587,7 +548,7 @@ export default function IndividualTrackingPage() {
                                     <span className="text-sm font-medium text-gray-700">النسبة:</span>
                                     <span className={`font-bold text-lg ${
                                       parseFloat(month.rate) >= 80 ? 'text-green-600' :
-                                      parseFloat(month.rate) >= 60 ? 'text-yellow-600' : 'text-red-600'
+                                      parseFloat(month.rate) >= 60 ? 'text-amber-600' : 'text-red-600'
                                     }`}>
                                       {month.rate}%
                                     </span>
@@ -597,7 +558,7 @@ export default function IndividualTrackingPage() {
                                     <div 
                                       className={`h-2 rounded-full transition-all duration-300 ${styles.progressBar} ${
                                         parseFloat(month.rate) >= 80 ? 'bg-green-500' :
-                                        parseFloat(month.rate) >= 60 ? 'bg-yellow-500' : 'bg-red-500'
+                                        parseFloat(month.rate) >= 60 ? 'bg-amber-500' : 'bg-red-500'
                                       }`}
                                       data-width={Math.round(parseFloat(month.rate))}
                                     ></div>
@@ -612,7 +573,7 @@ export default function IndividualTrackingPage() {
                   )}
 
                   {/* Child Info */}
-                  <div className="bg-gray-50 p-4 rounded-lg">
+                  <div className="bg-gray-50 p-4 rounded-xl">
                     <h3 className="text-lg font-medium text-gray-900 mb-3">معلومات الطفل</h3>
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-sm">
                       <div>
@@ -644,17 +605,12 @@ export default function IndividualTrackingPage() {
               ) : (
                 <div className="text-center py-12">
                   <p className="text-gray-500">فشل في تحميل الإحصائيات</p>
-                  <button
-                    onClick={() => selectedChild && loadChildStatistics(selectedChild)}
-                    className="mt-2 px-4 py-2 bg-blue-600 text-white rounded-md hover:bg-blue-700"
-                  >
+                  <Button className="mt-2" onClick={() => selectedChild && loadChildStatistics(selectedChild)}>
                     إعادة المحاولة
-                  </button>
+                  </Button>
                 </div>
               )}
-            </div>
-          </div>
-        </div>
+            </Modal>
       )}
     </div>
   )

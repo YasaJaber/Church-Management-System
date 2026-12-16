@@ -2,6 +2,10 @@
 
 import type { ComponentType, ReactNode, SVGProps } from 'react'
 import useSWR from 'swr'
+import ChildAvatar from '@/components/ChildAvatar'
+import { SectionLoader } from '@/components/ui/Loader'
+import { api } from '@/services/api'
+import ChildQr from './ChildQr'
 import {
   CakeIcon,
   CalendarDaysIcon,
@@ -14,10 +18,8 @@ import {
   TrophyIcon,
   XCircleIcon,
 } from '@heroicons/react/24/outline'
-import ChildAvatar from '@/components/ChildAvatar'
-import { SectionLoader } from '@/components/ui/Loader'
-import { api } from '@/services/api'
-import ChildQr from './ChildQr'
+import Button from '@/components/ui/Button'
+import { IconTile, StatCard, IconText } from '@/components/ui/Card'
 
 type Icon = ComponentType<SVGProps<SVGSVGElement>>
 
@@ -81,16 +83,16 @@ const statuses: Record<string, { label: string; icon: Icon; color: string; edge:
   present: { label: 'حضر', icon: CheckCircleIcon, color: 'text-green-600', edge: 'border-green-500' },
   absent: { label: 'غاب', icon: XCircleIcon, color: 'text-red-600', edge: 'border-red-500' },
 }
-const otherStatus = { label: 'متأخر', icon: ClockIcon, color: 'text-yellow-600', edge: 'border-yellow-500' }
+const otherStatus = { label: 'متأخر', icon: ClockIcon, color: 'text-amber-600', edge: 'border-amber-500' }
 
 const closingReasons = { attended: 'حضر بعدها', contacted: 'تم الافتقاد', manual: 'إزالة يدوية' }
 
 function Section({ title, icon: Icon, badge, children }: { title: string; icon: Icon; badge?: string; children: ReactNode }) {
   return (
-    <section className="bg-white rounded-lg shadow">
+    <section className="card">
       <div className="p-4 border-b border-gray-200 flex items-center justify-between gap-3">
-        <h3 className="text-lg font-medium text-gray-900 flex items-center">
-          <Icon className="w-5 h-5 ml-2 text-blue-600" />
+        <h3 className="text-lg font-bold text-gray-900 flex items-center">
+          <Icon className="w-5 h-5 ml-2 text-gold-600" />
           {title}
         </h3>
         {badge && <span className="text-sm text-gray-500 whitespace-nowrap">{badge}</span>}
@@ -121,18 +123,14 @@ export default function ChildDetails({ childId, userId }: { childId: string; use
   if (!card) {
     const missing = [400, 404].includes(error?.response?.status)
     return (
-      <div role="alert" className="bg-white rounded-lg shadow text-center py-12 px-4">
+      <div role="alert" className="bg-white rounded-xl shadow text-center py-12 px-4">
         <p className="text-gray-500 text-lg">
           {missing ? 'الطفل غير موجود أو غير متاح لك' : 'تعذر تحميل بطاقة الطفل'}
         </p>
         {!missing && (
-          <button
-            type="button"
-            onClick={() => mutate()}
-            className="mt-4 px-4 py-2 bg-blue-600 text-white rounded-md hover:bg-blue-700"
-          >
+          <Button className="mt-4" type="button" onClick={() => mutate()}>
             إعادة المحاولة
-          </button>
+          </Button>
         )}
       </div>
     )
@@ -149,22 +147,22 @@ export default function ChildDetails({ childId, userId }: { childId: string; use
   }
 
   const tiles = [
-    { label: 'نسبة الحضور', value: `${summary.rate}%`, icon: ChartBarIcon, box: 'bg-blue-50', color: 'text-blue-600' },
-    { label: 'المواظبة الحالية', value: `${summary.currentStreak} أسبوع`, icon: TrophyIcon, box: 'bg-green-50', color: 'text-green-600' },
-    { label: 'النقاط الحالية', value: points.score, icon: StarIcon, box: 'bg-yellow-50', color: 'text-yellow-600' },
-    { label: 'الهدايا المستلمة', value: gifts.length, icon: GiftIcon, box: 'bg-red-50', color: 'text-red-600' },
-  ]
+    { label: 'نسبة الحضور', value: `${summary.rate}%`, icon: ChartBarIcon, tone: 'primary' },
+    { label: 'المواظبة الحالية', value: `${summary.currentStreak} أسبوع`, icon: TrophyIcon, tone: 'success' },
+    { label: 'النقاط الحالية', value: points.score, icon: StarIcon, tone: 'gold' },
+    { label: 'الهدايا المستلمة', value: gifts.length, icon: GiftIcon, tone: 'danger' },
+  ] as const
 
   return (
     <div className="space-y-6">
       {/* Child info */}
-      <section className="bg-white rounded-lg shadow p-6 flex flex-col md:flex-row md:items-start md:justify-between gap-6">
+      <section className="card p-5 sm:p-6 flex flex-col md:flex-row md:items-start md:justify-between gap-6">
         <div className="min-w-0 flex-1">
           <div className="flex items-center gap-4">
             <ChildAvatar name={child.name} image={child.image} size="xl" />
             <div className="min-w-0">
               <h2 className="text-xl font-bold text-gray-900 break-words">{child.name}</h2>
-              <p className="text-blue-600 font-medium">{child.class.name}</p>
+              <p className="text-primary-600 font-medium">{child.class.name}</p>
             </div>
           </div>
           <dl className="mt-6 grid grid-cols-1 sm:grid-cols-2 gap-4 text-sm">
@@ -172,7 +170,7 @@ export default function ChildDetails({ childId, userId }: { childId: string; use
               <dt className="text-gray-500 flex items-center"><PhoneIcon className="w-4 h-4 ml-1" />الهاتف</dt>
               <dd className="mt-1 text-gray-900">
                 {child.phone
-                  ? <a href={`tel:${child.phone.replace(/[^\d+]/g, '')}`} dir="ltr" className="text-blue-600 hover:underline">{child.phone}</a>
+                  ? <a href={`tel:${child.phone.replace(/[^\d+]/g, '')}`} dir="ltr" className="text-primary-600 hover:underline">{child.phone}</a>
                   : 'غير مسجل'}
               </dd>
             </div>
@@ -184,7 +182,7 @@ export default function ChildDetails({ childId, userId }: { childId: string; use
                     {formatDate(child.birthDate)}
                     <span className="block text-gray-500">
                       {birthday.daysLeft === 0
-                        ? `🎉 عيد ميلاده النهارده، بقى عنده ${birthday.age} سنة`
+                        ? `عيد ميلاده النهارده، بقى عنده ${birthday.age} سنة`
                         : `هيكمل ${birthday.age} سنة يوم ${formatDate(birthday.date, { day: 'numeric', month: 'long' })}، بعد ${birthday.daysLeft} يوم`}
                     </span>
                   </>
@@ -211,15 +209,7 @@ export default function ChildDetails({ childId, userId }: { childId: string; use
 
       {/* Summary */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-        {tiles.map(({ label, value, icon: Icon, box, color }) => (
-          <div key={label} className={`${box} p-4 rounded-lg flex items-center`}>
-            <Icon className={`w-8 h-8 ml-3 flex-shrink-0 ${color}`} />
-            <div className="min-w-0">
-              <p className="text-sm text-gray-600">{label}</p>
-              <p className={`text-xl sm:text-2xl font-bold ${color}`}>{value}</p>
-            </div>
-          </div>
-        ))}
+        {tiles.map(tile => <StatCard key={tile.label} {...tile} />)}
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 items-start">
@@ -229,7 +219,7 @@ export default function ChildDetails({ childId, userId }: { childId: string; use
               <p className="text-sm text-gray-600 mb-4">أطول مواظبة: {summary.maxStreak} أسبوع متتالي</p>
               <div className="space-y-4 max-h-96 overflow-y-auto">
                 {Array.from(months).map(([month, records]) => (
-                  <div key={month} className="border border-gray-200 rounded-lg overflow-hidden">
+                  <div key={month} className="border border-gray-200 rounded-xl overflow-hidden">
                     <div className="bg-gray-50 px-4 py-2 flex items-center justify-between text-sm">
                       <h4 className="font-medium text-gray-900">{formatDate(`${month}-01`, { month: 'long', year: 'numeric' })}</h4>
                       <span className="text-gray-600">
@@ -292,7 +282,7 @@ export default function ChildDetails({ childId, userId }: { childId: string; use
             <ul className="max-h-80 overflow-y-auto space-y-3">
               {gifts.map(gift => (
                 <li key={gift._id} className="flex items-center gap-3 text-sm">
-                  <span className="text-2xl" aria-hidden="true">{gift.type === 'birthday' ? '🎂' : '🏆'}</span>
+                  <IconTile icon={gift.type === 'birthday' ? CakeIcon : TrophyIcon} tone="gold" size="sm" />
                   <div className="min-w-0">
                     <p className="font-medium text-gray-900">{gift.title}</p>
                     <p className="text-gray-500">
@@ -310,24 +300,20 @@ export default function ChildDetails({ childId, userId }: { childId: string; use
             {pastoralCare.length === 0 ? <Empty>لا توجد سجلات افتقاد</Empty> : (
               <ul className="max-h-80 overflow-y-auto space-y-3">
                 {pastoralCare.map(record => (
-                  <li key={record._id} className="border border-gray-200 rounded-lg p-3 text-sm">
+                  <li key={record._id} className="border border-gray-200 rounded-xl p-3 text-sm">
                     <div className="flex items-center justify-between gap-3">
                       <span className="font-medium text-gray-900">غياب {formatDate(record.absentDate)}</span>
                       <span className={`px-2 py-0.5 rounded-full text-xs font-medium whitespace-nowrap ${
-                        record.isActive ? 'bg-yellow-100 text-yellow-700' : 'bg-green-100 text-green-700'
+                        record.isActive ? 'bg-amber-100 text-amber-700' : 'bg-green-100 text-green-700'
                       }`}>
                         {record.isActive ? 'قيد المتابعة' : (record.reason && closingReasons[record.reason]) || 'انتهت المتابعة'}
                       </span>
                     </div>
                     {record.called && record.calledAt && (
-                      <p className="mt-1 text-gray-600">
-                        📞 اتصال يوم {formatDate(record.calledAt)}{record.calledBy && ` · ${record.calledBy}`}
-                      </p>
+                      <p className="mt-1 text-gray-600"><IconText icon={PhoneIcon}>اتصال يوم {formatDate(record.calledAt)}{record.calledBy && ` · ${record.calledBy}`}</IconText></p>
                     )}
                     {!record.called && record.reason === 'contacted' && record.closedAt && (
-                      <p className="mt-1 text-gray-600">
-                        ✅ افتقاد يوم {formatDate(record.closedAt)}{record.closedBy && ` · ${record.closedBy}`}
-                      </p>
+                      <p className="mt-1 text-gray-600"><IconText icon={CheckCircleIcon}>افتقاد يوم {formatDate(record.closedAt)}{record.closedBy && ` · ${record.closedBy}`}</IconText></p>
                     )}
                     {record.notes && <p className="mt-1 text-gray-500 whitespace-pre-line break-words">{record.notes}</p>}
                   </li>

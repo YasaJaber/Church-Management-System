@@ -1,7 +1,8 @@
 'use client'
 
-import { PencilIcon, TrashIcon } from '@heroicons/react/24/outline'
 import ChildAvatar from './ChildAvatar'
+import { DocumentTextIcon, PencilIcon, PhoneIcon, TrashIcon } from '@heroicons/react/24/outline'
+import Card, { IconText } from '@/components/ui/Card'
 
 interface Kid {
   _id: string
@@ -21,7 +22,7 @@ interface KidCardProps {
 
 export default function KidCard({ kid, onEdit, onDelete }: KidCardProps) {
   return (
-    <div className="bg-white rounded-xl shadow-sm border border-gray-100 overflow-hidden hover:shadow-md transition-shadow">
+    <Card padding="none" className="overflow-hidden transition-shadow hover:shadow-card-hover">
       {/* Card Header with Thumbnail */}
       <div className="p-4">
         <div className="flex items-start gap-3">
@@ -35,8 +36,7 @@ export default function KidCard({ kid, onEdit, onDelete }: KidCardProps) {
             </h3>
             {kid.phone && (
               <p className="text-sm text-gray-500 mt-0.5">
-                <span className="inline-block ml-1">📞</span>
-                {kid.phone}
+                <IconText icon={PhoneIcon}>{kid.phone}</IconText>
               </p>
             )}
           </div>
@@ -45,7 +45,7 @@ export default function KidCard({ kid, onEdit, onDelete }: KidCardProps) {
         {/* Notes */}
         {kid.notes && (
           <p className="mt-3 text-sm text-gray-600 line-clamp-2">
-            <span className="inline-block ml-1">📝</span>
+            <DocumentTextIcon className="ml-1 inline h-4 w-4" aria-hidden="true" />
             {kid.notes}
           </p>
         )}
@@ -58,7 +58,7 @@ export default function KidCard({ kid, onEdit, onDelete }: KidCardProps) {
           {onEdit && (
             <button
               onClick={() => onEdit(kid)}
-              className="p-2 text-gray-500 hover:text-blue-600 hover:bg-blue-50 rounded-lg transition-colors"
+              className="p-2 text-gray-500 hover:text-primary-600 hover:bg-primary-50 rounded-xl transition-colors"
               title="تعديل"
             >
               <PencilIcon className="w-5 h-5" />
@@ -67,7 +67,7 @@ export default function KidCard({ kid, onEdit, onDelete }: KidCardProps) {
           {onDelete && (
             <button
               onClick={() => onDelete(kid._id)}
-              className="p-2 text-gray-500 hover:text-red-600 hover:bg-red-50 rounded-lg transition-colors"
+              className="p-2 text-gray-500 hover:text-red-600 hover:bg-red-50 rounded-xl transition-colors"
               title="حذف"
             >
               <TrashIcon className="w-5 h-5" />
@@ -75,6 +75,6 @@ export default function KidCard({ kid, onEdit, onDelete }: KidCardProps) {
           )}
         </div>
       </div>
-    </div>
+    </Card>
   )
 }

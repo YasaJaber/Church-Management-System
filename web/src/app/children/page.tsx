@@ -2,34 +2,37 @@
 
 export const dynamic = 'force-dynamic'
 
-
-
-
 import { useState, useEffect, useRef, useCallback } from 'react'
 import { useAuth } from '@/context/AuthContextSimple'
 import { useRouter } from 'next/navigation'
 import { toast } from 'react-hot-toast'
-import PageBackButton from '@/components/ui/PageBackButton'
-import {
-  PlusIcon,
-  MagnifyingGlassIcon,
-  PencilIcon,
-  TrashIcon,
-  UserGroupIcon,
-  FunnelIcon,
-  ViewColumnsIcon,
-  Squares2X2Icon,
-  ListBulletIcon,
-  CameraIcon,
-  PhotoIcon,
-  XMarkIcon
-} from '@heroicons/react/24/outline'
 import { ButtonLoader, PageLoader, SectionLoader } from '@/components/ui/Loader'
 import ChildAvatar from '@/components/ChildAvatar'
 import { useChildPages } from '@/hooks/useChildPages'
 import { usePhotoPicker } from '@/hooks/usePhotoPicker'
 import ChildPagination from '@/components/ui/ChildPagination'
 import { childrenAPI } from '@/services/api'
+import {
+  ArrowPathIcon,
+  CakeIcon,
+  CameraIcon,
+  ChevronDownIcon,
+  DocumentTextIcon,
+  ListBulletIcon,
+  MagnifyingGlassIcon,
+  PencilIcon,
+  PhoneIcon,
+  PhotoIcon,
+  PlusIcon,
+  Squares2X2Icon,
+  TrashIcon,
+  UserGroupIcon,
+  XMarkIcon,
+} from '@heroicons/react/24/outline'
+import PageHeader from '@/components/ui/PageHeader'
+import Button from '@/components/ui/Button'
+import Card, { IconTile, IconText } from '@/components/ui/Card'
+import Modal from '@/components/ui/Modal'
 
 interface Child {
   _id: string
@@ -284,39 +287,22 @@ export default function ChildrenPage() {
   return (
     <div className="min-h-screen bg-gray-50">
       {/* Header */}
-      <header className="bg-white shadow-sm border-b">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="flex justify-between items-center h-16">
-            <div className="flex items-center min-w-0 flex-1">
-              <PageBackButton className="ml-4" />
-              <h1 className="text-lg sm:text-xl font-semibold text-gray-900 truncate">
-                إدارة الأطفال
-                {user?.assignedClass && (
-                  <span className="text-blue-600 font-medium text-base"> - {user.assignedClass.name}</span>
-                )}
-              </h1>
-            </div>
-            {/* إضافة طفل مسموحة للجميع إلا الخادم العادي */}
-            <div className="flex items-center space-x-2 sm:space-x-3 space-x-reverse">
-              {(user?.role === 'admin' || user?.role === 'serviceLeader' || user?.role === 'classTeacher' || user?.role === 'servant') && (
-                <button
-                  onClick={() => setShowAddModal(true)}
-                  className="bg-blue-600 hover:bg-blue-700 text-white px-3 sm:px-4 py-2 rounded-md flex items-center transition-colors whitespace-nowrap"
-                >
-                  <PlusIcon className="w-4 h-4 sm:w-5 sm:h-5 ml-1 sm:ml-2" />
-                  <span className="hidden sm:inline">إضافة طفل جديد</span>
-                  <span className="sm:hidden">إضافة</span>
-                </button>
-              )}
-            </div>
-          </div>
-        </div>
-      </header>
+      <PageHeader
+        title="إدارة الأطفال"
+        icon={UserGroupIcon}
+        className={user?.assignedClass?.name}
+        actions={(user?.role === 'admin' || user?.role === 'serviceLeader' || user?.role === 'classTeacher' || user?.role === 'servant') && (
+          <Button variant="gold" size="sm" icon={PlusIcon} onClick={() => setShowAddModal(true)}>
+            <span className="hidden sm:inline">إضافة طفل جديد</span>
+            <span className="sm:hidden">إضافة</span>
+          </Button>
+        )}
+      />
 
       {/* Main Content */}
-      <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+      <main className="page-main">
         {/* Search and Filters */}
-        <div className="bg-white p-6 rounded-lg shadow mb-6">
+        <Card className="mb-6">
           <div className="grid grid-cols-1 md:grid-cols-4 gap-4 items-end">
             <div className="relative">
               <MagnifyingGlassIcon className="w-5 h-5 absolute right-3 top-3 text-gray-400" />
@@ -330,7 +316,7 @@ export default function ChildrenPage() {
                   if (!value.trim()) setSearchView('list')
                   setSearchTerm(value)
                 }}
-                className="w-full pl-3 pr-10 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
+                className="input-field pr-10"
               />
             </div>
 
@@ -343,7 +329,7 @@ export default function ChildrenPage() {
                 <select
                   value={classFilter}
                   onChange={(e) => { setClassFilter(e.target.value); setExpanded('') }}
-                  className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
+                  className="input-field"
                   aria-label="فلتر حسب الفصل"
                 >
                   <option value="all">جميع الفصول</option>
@@ -362,12 +348,12 @@ export default function ChildrenPage() {
                 <label className="block text-sm font-medium text-gray-700 mb-1">
                   نوع العرض
                 </label>
-                <div className="flex rounded-md border border-gray-300 overflow-hidden">
+                <div className="flex rounded-xl border border-gray-300 overflow-hidden">
                   <button
                     onClick={() => setViewMode('grouped')}
                     className={`flex-1 px-3 py-2 text-sm font-medium transition-colors ${
                       viewMode === 'grouped'
-                        ? 'bg-blue-600 text-white'
+                        ? 'bg-primary-600 text-white'
                         : 'bg-white text-gray-700 hover:bg-gray-50'
                     }`}
                     title="عرض حسب الفصول"
@@ -379,7 +365,7 @@ export default function ChildrenPage() {
                     onClick={() => setViewMode('list')}
                     className={`flex-1 px-3 py-2 text-sm font-medium transition-colors ${
                       viewMode === 'list'
-                        ? 'bg-blue-600 text-white'
+                        ? 'bg-primary-600 text-white'
                         : 'bg-white text-gray-700 hover:bg-gray-50'
                     }`}
                     title="عرض قائمة"
@@ -396,54 +382,53 @@ export default function ChildrenPage() {
               {searchTerm.trim() ? 'نتائج البحث' : 'إجمالي الأطفال'}: {loading ? '…' : total}
             </div>
           </div>
-        </div>
+        </Card>
 
         {/* Children Display */}
-        {error ? <p role="alert" className="text-red-600 text-center">تعذر تحميل الأطفال. <button onClick={() => refresh()}>إعادة المحاولة</button></p>
+        {error ? <p role="alert" className="text-red-600 text-center">تعذر تحميل الأطفال. <Button variant="secondary" size="sm" className="mr-2" icon={ArrowPathIcon} onClick={() => refresh()}>إعادة المحاولة</Button></p>
           : loading && !grouped ? <SectionLoader message="جاري تحميل الأطفال..." /> : leader ? (
           // عرض للإداري وأمين الخدمة مع إمكانية التبديل بين الأنماط
           grouped ? (
             // العرض المجمع حسب الفصول
             <div className="space-y-6">
               {loading && !groups.length ? <SectionLoader message="جاري تحميل الأطفال..." /> : groupedChildren.length === 0 ? (
-                <div className="bg-white rounded-lg shadow p-8 text-center">
+                <Card padding="lg" className="text-center">
                   <UserGroupIcon className="w-16 h-16 text-gray-400 mx-auto mb-4" />
                   <p className="text-gray-500 font-medium">لا توجد أطفال مسجلين</p>
                   <p className="text-gray-400 text-sm mt-2">ابدأ بإضافة أطفال جدد للنظام</p>
-                </div>
+                </Card>
               ) : (
                 groupedChildren.map((group) => (
-                  <div key={group._id} className="bg-white rounded-lg shadow overflow-hidden">
+                  <Card padding="none" className="overflow-hidden" key={group._id}>
                     {/* Class Header */}
                     <button type="button" aria-expanded={openClass === group._id}
                       onClick={() => {
                         setClassFilter('all')
                         setExpanded(openClass === group._id ? '' : group._id)
                       }}
-                      className="w-full text-right bg-gradient-to-r from-blue-600 to-blue-700 text-white px-6 py-4">
+                      className="w-full px-5 py-4 text-right transition-colors hover:bg-gray-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary-400 sm:px-6">
                       <div className="flex items-center justify-between">
                         <div className="flex items-center">
-                          <UserGroupIcon className="w-6 h-6 ml-3" />
+                          <IconTile icon={UserGroupIcon} className="ml-3" />
                           <div>
-                            <h3 className="text-lg font-semibold">{group.name}</h3>
+                            <h3 className="text-lg font-bold text-gray-900">{group.name}</h3>
                             {group.description && (
-                              <p className="text-blue-100 text-sm">{group.description}</p>
+                              <p className="text-gray-500 text-sm">{group.description}</p>
                             )}
                           </div>
                         </div>
-                        <div className="text-left">
-                          <span className="bg-blue-500 bg-opacity-50 px-3 py-1 rounded-full text-sm font-medium">
-                            {group.count} طفل {openClass === group._id ? "▴" : "▾"}
-                          </span>
-                        </div>
+                        <span className="inline-flex flex-shrink-0 items-center gap-2">
+                          <span className="whitespace-nowrap rounded-full bg-primary-50 px-3 py-1 text-sm font-medium text-primary-700">{group.count} طفل</span>
+                          <ChevronDownIcon className={`h-5 w-5 text-gray-400 transition-transform ${openClass === group._id ? 'rotate-180' : ''}`} aria-hidden="true" />
+                        </span>
                       </div>
                     </button>
 
-                    {openClass === group._id && <div className="p-6">
+                    {openClass === group._id && <div className="border-t border-gray-200 p-4 sm:p-6">
                       {loading ? <SectionLoader message="جاري تحميل الأطفال..." /> : !children.length ? <p>لا يوجد أطفال في هذا الفصل</p> :
                       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
                         {children.map((child) => (
-                          <div key={child._id} className="border border-gray-200 rounded-lg p-4 hover:shadow-md transition-shadow">
+                          <div key={child._id} className="border border-gray-200 rounded-xl p-4 hover:shadow-md transition-shadow">
                             <div className="flex items-start gap-3 mb-3">
                               {/* Thumbnail */}
                               <ChildAvatar name={child.name} image={child.image} />
@@ -451,59 +436,55 @@ export default function ChildrenPage() {
                               <div className="flex-1 min-w-0">
                                 <h4 className="font-medium text-gray-900 mb-1 truncate">{child.name}</h4>
                                 {child.phone && (
-                                  <p className="text-sm text-gray-600 mb-1">📞 {child.phone}</p>
+                                  <p className="text-sm text-gray-600 mb-1"><IconText icon={PhoneIcon}>{child.phone}</IconText></p>
                                 )}
                                 {child.birthDate && (
-                                  <p className="text-sm text-gray-600 mb-1">🎂 {new Date(child.birthDate + 'T00:00:00').toLocaleDateString('ar-EG', { day: 'numeric', month: 'long', year: 'numeric' })}</p>
+                                  <p className="text-sm text-gray-600 mb-1"><IconText icon={CakeIcon}>{new Date(child.birthDate + 'T00:00:00').toLocaleDateString('ar-EG', { day: 'numeric', month: 'long', year: 'numeric' })}</IconText></p>
                                 )}
                                 {child.notes && (
-                                  <p className="text-sm text-gray-500 truncate" title={child.notes}>
-                                    📝 {child.notes}
-                                  </p>
+                                  <p className="text-sm text-gray-500 truncate" title={child.notes}><IconText icon={DocumentTextIcon}>{child.notes}</IconText></p>
                                 )}
                               </div>
                             </div>
 
                             <div className="flex items-center gap-2 pt-3 border-t border-gray-100">
-                              <button
-                                onClick={() => openEditModal(child)}
-                                className="flex-1 inline-flex items-center justify-center px-2 py-1 bg-blue-100 text-blue-700 rounded-md hover:bg-blue-200 transition-colors text-sm"
-                                title="تعديل بيانات الطفل"
-                              >
-                                <PencilIcon className="w-4 h-4 ml-1" />
+                              <Button variant="soft" size="sm" className="flex-1" onClick={() => openEditModal(child)} title="تعديل بيانات الطفل">
+                                <PencilIcon className="w-4 h-4" />
                                 تعديل
-                              </button>
+                              </Button>
 
-                              <button
+                              <Button
+                                variant="softDanger"
+                                size="sm"
+                                className="flex-1"
                                 onClick={() => handleDelete(child._id)}
-                                className="flex-1 inline-flex items-center justify-center px-2 py-1 bg-red-100 text-red-700 rounded-md hover:bg-red-200 transition-colors text-sm"
                                 title="حذف الطفل نهائياً"
                               >
-                                <TrashIcon className="w-4 h-4 ml-1" />
+                                <TrashIcon className="w-4 h-4" />
                                 حذف
-                              </button>
+                              </Button>
                             </div>
                           </div>
                         ))}
                       </div>}
                       {!loading && <ChildPagination {...pagination} />}
                     </div>}
-                  </div>
+                  </Card>
                 ))
               )}
             </div>
           ) : (
             // العرض كقائمة
-            <div className="bg-white rounded-lg shadow overflow-hidden">
+            <Card padding="none" className="overflow-hidden">
               <div className="overflow-x-auto">
                 <table className="min-w-full divide-y divide-gray-200">
                   <thead className="bg-gray-50">
                     <tr>
-                      <th className="px-6 py-3 text-right text-xs font-medium text-gray-500 uppercase tracking-wider">الاسم</th>
-                      <th className="px-6 py-3 text-right text-xs font-medium text-gray-500 uppercase tracking-wider">الفصل</th>
-                      <th className="px-6 py-3 text-right text-xs font-medium text-gray-500 uppercase tracking-wider">الهاتف</th>
-                      <th className="px-6 py-3 text-right text-xs font-medium text-gray-500 uppercase tracking-wider">الملاحظات</th>
-                      <th className="px-6 py-3 text-right text-xs font-medium text-gray-500 uppercase tracking-wider">الإجراءات</th>
+                      <th className="px-6 py-3 text-right text-xs font-medium text-gray-500">الاسم</th>
+                      <th className="px-6 py-3 text-right text-xs font-medium text-gray-500">الفصل</th>
+                      <th className="px-6 py-3 text-right text-xs font-medium text-gray-500">الهاتف</th>
+                      <th className="px-6 py-3 text-right text-xs font-medium text-gray-500">الملاحظات</th>
+                      <th className="px-6 py-3 text-right text-xs font-medium text-gray-500">الإجراءات</th>
                     </tr>
                   </thead>
                   <tbody className="bg-white divide-y divide-gray-200">
@@ -529,7 +510,7 @@ export default function ChildrenPage() {
                             <span className={`inline-flex px-2 py-1 text-xs font-medium rounded-full ${
                               child.className === 'غير محدد'
                                 ? 'bg-red-100 text-red-800'
-                                : 'bg-blue-100 text-blue-800'
+                                : 'bg-primary-100 text-primary-800'
                             }`}>
                               {child.className}
                             </span>
@@ -538,23 +519,15 @@ export default function ChildrenPage() {
                           <td className="px-6 py-4 text-sm text-gray-500 max-w-xs truncate" title={child.notes || ''}>{child.notes || '-'}</td>
                           <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
                             <div className="flex items-center gap-2">
-                              <button
-                                onClick={() => openEditModal(child)}
-                                className="inline-flex items-center px-2 py-1 bg-blue-100 text-blue-700 rounded-md hover:bg-blue-200 transition-colors"
-                                title="تعديل بيانات الطفل"
-                              >
-                                <PencilIcon className="w-4 h-4 ml-1" />
+                              <Button variant="soft" size="sm" onClick={() => openEditModal(child)} title="تعديل بيانات الطفل">
+                                <PencilIcon className="w-4 h-4" />
                                 تعديل
-                              </button>
+                              </Button>
 
-                              <button
-                                onClick={() => handleDelete(child._id)}
-                                className="inline-flex items-center px-2 py-1 bg-red-100 text-red-700 rounded-md hover:bg-red-200 transition-colors"
-                                title="حذف الطفل نهائياً"
-                              >
-                                <TrashIcon className="w-4 h-4 ml-1" />
+                              <Button variant="softDanger" size="sm" onClick={() => handleDelete(child._id)} title="حذف الطفل نهائياً">
+                                <TrashIcon className="w-4 h-4" />
                                 حذف
-                              </button>
+                              </Button>
                             </div>
                           </td>
                         </tr>
@@ -563,19 +536,19 @@ export default function ChildrenPage() {
                   </tbody>
                 </table>
               </div>
-            </div>
+            </Card>
           )
         ) : (
           // العرض المبسط لمدرس الفصل والخدام (فقط قائمة بدون فلتر)
-          <div className="bg-white rounded-lg shadow overflow-hidden">
+          <Card padding="none" className="overflow-hidden">
             <div className="overflow-x-auto">
               <table className="min-w-full divide-y divide-gray-200">
                 <thead className="bg-gray-50">
                   <tr>
-                    <th className="px-6 py-3 text-right text-xs font-medium text-gray-500 uppercase tracking-wider">الاسم</th>
-                    <th className="px-6 py-3 text-right text-xs font-medium text-gray-500 uppercase tracking-wider">الهاتف</th>
-                    <th className="px-6 py-3 text-right text-xs font-medium text-gray-500 uppercase tracking-wider">الملاحظات</th>
-                    <th className="px-6 py-3 text-right text-xs font-medium text-gray-500 uppercase tracking-wider">الإجراءات</th>
+                    <th className="px-6 py-3 text-right text-xs font-medium text-gray-500">الاسم</th>
+                    <th className="px-6 py-3 text-right text-xs font-medium text-gray-500">الهاتف</th>
+                    <th className="px-6 py-3 text-right text-xs font-medium text-gray-500">الملاحظات</th>
+                    <th className="px-6 py-3 text-right text-xs font-medium text-gray-500">الإجراءات</th>
                   </tr>
                 </thead>
                 <tbody className="bg-white divide-y divide-gray-200">
@@ -603,24 +576,16 @@ export default function ChildrenPage() {
                           <div className="flex items-center gap-2">
                             {(user?.role === 'classTeacher' || user?.role === 'servant') && (
                               <>
-                                <button
-                                  onClick={() => openEditModal(child)}
-                                  className="inline-flex items-center px-2 py-1 bg-blue-100 text-blue-700 rounded-md hover:bg-blue-200 transition-colors"
-                                  title="تعديل بيانات الطفل"
-                                >
-                                  <PencilIcon className="w-4 h-4 ml-1" />
+                                <Button variant="soft" size="sm" onClick={() => openEditModal(child)} title="تعديل بيانات الطفل">
+                                  <PencilIcon className="w-4 h-4" />
                                   تعديل
-                                </button>
+                                </Button>
 
                                 {user?.role === 'classTeacher' && (
-                                  <button
-                                    onClick={() => handleDelete(child._id)}
-                                    className="inline-flex items-center px-2 py-1 bg-red-100 text-red-700 rounded-md hover:bg-red-200 transition-colors"
-                                    title="حذف الطفل نهائياً"
-                                  >
-                                    <TrashIcon className="w-4 h-4 ml-1" />
+                                  <Button variant="softDanger" size="sm" onClick={() => handleDelete(child._id)} title="حذف الطفل نهائياً">
+                                    <TrashIcon className="w-4 h-4" />
                                     حذف
-                                  </button>
+                                  </Button>
                                 )}
                               </>
                             )}
@@ -632,27 +597,15 @@ export default function ChildrenPage() {
                 </tbody>
               </table>
             </div>
-          </div>
+          </Card>
         )}
         {!grouped && !loading && !error && <ChildPagination {...pagination} />}
       </main>
 
       {/* Add/Edit Modal */}
       {(showAddModal || showEditModal) && (
-        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-[60] p-4">
-          <div className="bg-white rounded-lg shadow-lg w-full max-w-2xl max-h-screen overflow-y-auto">
-            <div className="p-6">
-              <div className="flex justify-between items-center mb-6">
-                <h2 className="text-xl font-semibold text-gray-900">
-                  {selectedChild ? 'تعديل بيانات الطفل' : 'إضافة طفل جديد'}
-                </h2>
-                <button
-                  onClick={resetForm}
-                  className="text-gray-400 hover:text-gray-600 text-2xl leading-none"
-                >
-                  ✕
-                </button>
-              </div>
+        <Modal open size="lg" title={selectedChild ? 'تعديل بيانات الطفل' : 'إضافة طفل جديد'} onClose={resetForm} busy={isUploading}>
+              
 
             <form onSubmit={handleSubmit} className="space-y-4">
               {/* للإداري وأمين الخدمة: نموذج بحقل الفصل */}
@@ -667,7 +620,7 @@ export default function ChildrenPage() {
                       required
                       value={formData.name}
                       onChange={(e) => setFormData({ ...formData, name: e.target.value })}
-                      className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
+                      className="input-field"
                       placeholder="أدخل اسم الطفل"
                     />
                   </div>
@@ -680,7 +633,7 @@ export default function ChildrenPage() {
                       required
                       value={formData.classId}
                       onChange={(e) => setFormData({ ...formData, classId: e.target.value })}
-                      className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
+                      className="input-field"
                       title="اختر الفصل"
                     >
                       <option value="">اختر الفصل</option>
@@ -707,7 +660,7 @@ export default function ChildrenPage() {
                           setFormData({ ...formData, phone: cleanedPhone });
                         }
                       }}
-                      className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
+                      className="input-field"
                       placeholder="رقم الهاتف (مثال: 01234567890)"
                       maxLength={20}
                     />
@@ -720,13 +673,13 @@ export default function ChildrenPage() {
 
                   <div>
                     <label className="block text-sm font-medium text-gray-700 mb-1">
-                      🎂 تاريخ الميلاد
+                      تاريخ الميلاد
                     </label>
                     <input
                       type="date"
                       value={formData.birthDate}
                       onChange={(e) => setFormData({ ...formData, birthDate: e.target.value })}
-                      className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
+                      className="input-field"
                     />
                   </div>
                 </div>
@@ -744,7 +697,7 @@ export default function ChildrenPage() {
                       required
                       value={formData.name}
                       onChange={(e) => setFormData({ ...formData, name: e.target.value })}
-                      className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
+                      className="input-field"
                       placeholder="أدخل اسم الطفل"
                     />
                   </div>
@@ -764,7 +717,7 @@ export default function ChildrenPage() {
                           setFormData({ ...formData, phone: cleanedPhone });
                         }
                       }}
-                      className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
+                      className="input-field"
                       placeholder="رقم الهاتف (مثال: 01234567890)"
                       maxLength={20}
                     />
@@ -777,13 +730,13 @@ export default function ChildrenPage() {
 
                   <div>
                     <label className="block text-sm font-medium text-gray-700 mb-1">
-                      🎂 تاريخ الميلاد
+                      تاريخ الميلاد
                     </label>
                     <input
                       type="date"
                       value={formData.birthDate}
                       onChange={(e) => setFormData({ ...formData, birthDate: e.target.value })}
-                      className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
+                      className="input-field"
                     />
                   </div>
 
@@ -793,7 +746,7 @@ export default function ChildrenPage() {
                       <label className="block text-sm font-medium text-gray-700 mb-1">
                         الفصل المخصص
                       </label>
-                      <div className="w-full px-3 py-2 bg-gray-50 border border-gray-300 rounded-md text-gray-700">
+                      <div className="w-full px-3 py-2 bg-gray-50 border border-gray-300 rounded-xl text-gray-700">
                         {user.assignedClass.name}
                       </div>
                     </div>
@@ -813,7 +766,7 @@ export default function ChildrenPage() {
                     <img
                       src={imagePreview}
                       alt="معاينة الصورة"
-                      className="w-24 h-24 object-cover rounded-lg border-2 border-gray-200 shadow-sm"
+                      className="w-24 h-24 object-cover rounded-xl border-2 border-gray-200 shadow-sm"
                     />
                     <button
                       type="button"
@@ -830,7 +783,7 @@ export default function ChildrenPage() {
                     <button
                       type="button"
                       onClick={() => cameraInputRef.current?.click()}
-                      className="flex-1 flex items-center justify-center gap-2 px-3 py-2 border-2 border-dashed border-gray-300 rounded-lg hover:border-blue-400 hover:bg-blue-50 transition-colors text-sm"
+                      className="flex-1 flex items-center justify-center gap-2 px-3 py-2 border-2 border-dashed border-gray-300 rounded-xl hover:border-primary-400 hover:bg-primary-50 transition-colors text-sm"
                     >
                       <CameraIcon className="w-5 h-5 text-gray-500" />
                       <span className="text-gray-600">التقاط صورة</span>
@@ -840,7 +793,7 @@ export default function ChildrenPage() {
                     <button
                       type="button"
                       onClick={() => fileInputRef.current?.click()}
-                      className="flex-1 flex items-center justify-center gap-2 px-3 py-2 border-2 border-dashed border-gray-300 rounded-lg hover:border-blue-400 hover:bg-blue-50 transition-colors text-sm"
+                      className="flex-1 flex items-center justify-center gap-2 px-3 py-2 border-2 border-dashed border-gray-300 rounded-xl hover:border-primary-400 hover:bg-primary-50 transition-colors text-sm"
                     >
                       <PhotoIcon className="w-5 h-5 text-gray-500" />
                       <span className="text-gray-600">اختيار من المعرض</span>
@@ -882,7 +835,7 @@ export default function ChildrenPage() {
                       setFormData({ ...formData, notes: e.target.value });
                     }
                   }}
-                  className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
+                  className="input-field"
                   rows={3}
                   placeholder="أي ملاحظات إضافية..."
                   maxLength={500}
@@ -896,19 +849,10 @@ export default function ChildrenPage() {
               </div>
 
               <div className="flex justify-end space-x-3 space-x-reverse pt-4">
-                <button
-                  type="button"
-                  onClick={resetForm}
-                  className="px-4 py-2 text-gray-700 bg-gray-200 rounded-md hover:bg-gray-300 transition-colors"
-                  disabled={isUploading}
-                >
+                <Button variant="secondary" type="button" onClick={resetForm} disabled={isUploading}>
                   إلغاء
-                </button>
-                <button
-                  type="submit"
-                  disabled={isUploading || isCompressing}
-                  className="px-4 py-2 bg-blue-600 text-white rounded-md hover:bg-blue-700 transition-colors disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-2"
-                >
+                </Button>
+                <Button type="submit" disabled={isUploading || isCompressing}>
                   {isUploading ? (
                     <ButtonLoader>جاري الرفع...</ButtonLoader>
                   ) : isCompressing ? (
@@ -916,12 +860,10 @@ export default function ChildrenPage() {
                   ) : (
                     selectedChild ? 'تحديث' : 'إضافة'
                   )}
-                </button>
+                </Button>
               </div>
             </form>
-            </div>
-          </div>
-        </div>
+            </Modal>
       )}
     </div>
   )

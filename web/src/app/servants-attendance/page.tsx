@@ -2,26 +2,27 @@
 
 export const dynamic = 'force-dynamic'
 
-
-
-
 import { useState, useEffect } from 'react'
 import { useAuth } from '@/context/AuthContextSimple'
 import { useRouter } from 'next/navigation'
 import { toast } from 'react-hot-toast'
-import { 
-  CheckCircleIcon, 
-  XCircleIcon,
-  CalendarIcon,
-  UserGroupIcon,
-  ClockIcon,
-  DocumentCheckIcon,
-  ExclamationTriangleIcon
-} from '@heroicons/react/24/outline'
 import { ButtonLoader, PageLoader, SectionLoader, Spinner } from '@/components/ui/Loader'
-import PageBackButton from '@/components/ui/PageBackButton'
 import ServantsAttendanceModal from '@/components/ServantsAttendanceModal'
 import { servantsAPI, servantsAttendanceAPI } from '@/services/api'
+import {
+  CalendarIcon,
+  ChatBubbleLeftEllipsisIcon,
+  CheckCircleIcon,
+  ClipboardDocumentCheckIcon,
+  DocumentCheckIcon,
+  ExclamationTriangleIcon,
+  PhoneIcon,
+  UserGroupIcon,
+  XCircleIcon,
+} from '@heroicons/react/24/outline'
+import PageHeader from '@/components/ui/PageHeader'
+import Button from '@/components/ui/Button'
+import Card, { IconText } from '@/components/ui/Card'
 
 interface Servant {
   _id: string
@@ -415,47 +416,34 @@ export default function ServantsAttendancePage() {
     ).length;
 
     return (
-      <div className="bg-blue-50 border border-blue-200 rounded-lg p-4 mb-6">
+      <div className="bg-primary-50 border border-primary-200 rounded-xl p-4 mb-6">
         <div className="flex items-center justify-between mb-4">
           <div className="flex items-center gap-2">
-            <DocumentCheckIcon className="h-5 w-5 text-blue-600" />
-            <h3 className="text-lg font-semibold text-blue-800">
+            <DocumentCheckIcon className="h-5 w-5 text-primary-600" />
+            <h3 className="text-lg font-semibold text-primary-800">
               وضع التسجيل الجماعي للخدام
             </h3>
           </div>
-          <div className="text-sm text-blue-600">تم تحديد {changedCount} خادم</div>
+          <div className="text-sm text-primary-600">تم تحديد {changedCount} خادم</div>
         </div>
 
         <div className="flex flex-wrap gap-2 mb-4">
-          <button
-            onClick={markAllPresentBatch}
-            className="px-3 py-1 bg-green-100 text-green-700 rounded-md text-sm hover:bg-green-200 transition-colors"
-          >
+          <Button variant="softSuccess" size="sm" onClick={markAllPresentBatch}>
             تحديد الكل حاضر
-          </button>
-          <button
-            onClick={markAllAbsentBatch}
-            className="px-3 py-1 bg-red-100 text-red-700 rounded-md text-sm hover:bg-red-200 transition-colors"
-          >
+          </Button>
+          <Button variant="softDanger" size="sm" onClick={markAllAbsentBatch}>
             تحديد الكل غائب
-          </button>
+          </Button>
         </div>
 
         <div className="flex gap-2">
-          <button
-            onClick={saveBatchAttendance}
-            disabled={batchSaving || changedCount === 0}
-            className="flex items-center gap-2 px-4 py-2 bg-blue-600 text-white rounded-md hover:bg-blue-700 disabled:bg-gray-400 transition-colors"
-          >
+          <Button onClick={saveBatchAttendance} disabled={batchSaving || changedCount === 0}>
             {batchSaving && <Spinner />}
             حفظ الحضور ({changedCount})
-          </button>
-          <button
-            onClick={cancelBatchMode}
-            className="px-4 py-2 bg-gray-300 text-gray-700 rounded-md hover:bg-gray-400 transition-colors"
-          >
+          </Button>
+          <Button variant="secondary" onClick={cancelBatchMode}>
             إلغاء
-          </button>
+          </Button>
         </div>
       </div>
     );
@@ -473,7 +461,7 @@ export default function ServantsAttendancePage() {
         : null;
 
     return (
-      <div key={servant._id} className="bg-white border rounded-lg p-4 shadow-sm">
+      <Card padding="sm" key={servant._id}>
         <div className="flex items-center justify-between mb-3">
           <div>
             <h3 className="font-medium text-gray-900">{servant.name}</h3>
@@ -509,8 +497,8 @@ export default function ServantsAttendancePage() {
               onClick={() => toggleServantBatchStatus(servant._id, "excused")}
               className={`p-2 rounded-full transition-colors ${
                 currentStatus === "excused"
-                  ? "bg-yellow-100 text-yellow-600 ring-2 ring-yellow-300"
-                  : "bg-gray-100 text-gray-400 hover:bg-yellow-50 hover:text-yellow-500"
+                  ? "bg-amber-100 text-amber-600 ring-2 ring-amber-300"
+                  : "bg-gray-100 text-gray-400 hover:bg-amber-50 hover:text-amber-500"
               }`}
               title="معذور"
             >
@@ -524,11 +512,11 @@ export default function ServantsAttendancePage() {
             value={servant.batchNotes ?? servant.notes ?? ""}
             onChange={(e) => updateServantBatchNotes(servant._id, e.target.value)}
             placeholder="ملاحظات..."
-            className="w-full p-2 border border-gray-200 rounded-md text-sm resize-none"
+            className="input-field resize-none"
             rows={2}
           />
         </div>
-      </div>
+      </Card>
     );
   };
 
@@ -551,39 +539,22 @@ export default function ServantsAttendancePage() {
   return (
     <div className="min-h-screen bg-gray-50">
       {/* Header */}
-      <header className="bg-white shadow-sm border-b">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="flex justify-between items-center h-16">
-            <div className="flex items-center min-w-0 flex-1">
-              <PageBackButton className="ml-4" />
-              <h1 className="text-lg sm:text-xl font-semibold text-gray-900 truncate">
-                <span className="hidden sm:inline">تسجيل حضور الخدام</span>
-                <span className="sm:hidden">حضور الخدام</span>
-              </h1>
-            </div>
-            <div className="flex items-center space-x-2 sm:space-x-4 space-x-reverse">
-              {!batchMode && (
-                <button
-                  onClick={() => setBatchMode(true)}
-                  className="flex items-center gap-2 px-4 py-2 bg-blue-600 text-white rounded-md hover:bg-blue-700 transition-colors text-sm"
-                >
-                  <DocumentCheckIcon className="h-4 w-4" />
-                  التسجيل الجماعي
-                </button>
-              )}
-              <div className="text-sm text-gray-600 hidden sm:flex items-center">
-                <ClockIcon className="w-4 h-4 inline ml-1" />
-                {new Date().toLocaleTimeString('ar-EG')}
-              </div>
-            </div>
-          </div>
-        </div>
-      </header>
+      <PageHeader
+        title="تسجيل حضور الخدام"
+        icon={ClipboardDocumentCheckIcon}
+        meta={new Date().toLocaleTimeString('ar-EG')}
+        actions={!batchMode && (
+          <Button variant="gold" size="sm" icon={DocumentCheckIcon} onClick={() => setBatchMode(true)}>
+            <span className="hidden sm:inline">التسجيل الجماعي</span>
+            <span className="sm:hidden">جماعي</span>
+          </Button>
+        )}
+      />
 
       {/* Main Content */}
-      <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+      <main className="page-main">
         {/* Controls */}
-        <div className="bg-white p-6 rounded-lg shadow mb-6">
+        <Card className="mb-6">
           <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-4">
             <div>
               <label className="block text-sm font-medium text-gray-700 mb-1">
@@ -603,17 +574,15 @@ export default function ServantsAttendancePage() {
             </div>
             
             <div className="flex items-end">
-              <button
+              <Button
+                variant="success"
+                className="w-full"
+                icon={saving ? undefined : CheckCircleIcon}
                 onClick={markAllPresent}
                 disabled={saving || servants.length === 0}
-                className="btn-success w-full disabled:opacity-50"
               >
-                {saving ? (
-                  <ButtonLoader>جاري الحفظ...</ButtonLoader>
-                ) : (
-                  'تسجيل حضور الكل'
-                )}
-              </button>
+                {saving ? <ButtonLoader>جاري الحفظ...</ButtonLoader> : 'تسجيل حضور الكل'}
+              </Button>
             </div>
           </div>
 
@@ -637,30 +606,30 @@ export default function ServantsAttendancePage() {
                 <div className="text-sm text-gray-600">لم يُسجل</div>
               </div>
               <div className="text-center">
-                <div className="text-2xl font-bold text-blue-600">{attendanceRate}%</div>
+                <div className="text-2xl font-bold text-primary-600">{attendanceRate}%</div>
                 <div className="text-sm text-gray-600">نسبة الحضور</div>
               </div>
             </div>
           )}
-        </div>
+        </Card>
 
         {/* Batch Controls */}
         {renderBatchControls()}
 
         {/* Servants List */}
         {loading ? (
-          <div className="bg-white rounded-lg shadow p-8">
+          <Card padding="lg">
             <SectionLoader message="جاري تحميل قائمة الخدام..." />
-          </div>
+          </Card>
         ) : servants.length === 0 ? (
-          <div className="bg-white rounded-lg shadow p-8">
+          <Card padding="lg">
             <div className="text-center text-gray-500">
               <UserGroupIcon className="w-12 h-12 mx-auto mb-4 text-gray-300" />
               <p>لا توجد خدام مسجلين</p>
             </div>
-          </div>
+          </Card>
         ) : (
-          <div className="bg-white rounded-lg shadow overflow-hidden">
+          <Card padding="none" className="overflow-hidden">
             <div className="px-6 py-4 border-b border-gray-200">
               <h2 className="text-lg font-medium text-gray-900">
                 قائمة الخدام
@@ -706,9 +675,7 @@ export default function ServantsAttendancePage() {
                         </div>
                       )}
                       {servant.phone && (
-                        <div className="text-sm text-gray-500">
-                          📞 {servant.phone}
-                        </div>
+                        <div className="text-sm text-gray-500"><IconText icon={PhoneIcon}>{servant.phone}</IconText></div>
                       )}
                     </div>
                   </div>
@@ -723,7 +690,7 @@ export default function ServantsAttendancePage() {
                       }`}>
                         {servant.isPresent ? 'حاضر' : servant.isExcused ? 'معتذر' : 'غائب'}
                         {servant.notes && (
-                          <span className="mr-1 text-gray-500" title={servant.notes}>📝</span>
+                          <ChatBubbleLeftEllipsisIcon className="mr-1 inline h-3.5 w-3.5" title={servant.notes} aria-label="توجد ملاحظة" />
                         )}
                       </span>
                     ) : (
@@ -733,20 +700,15 @@ export default function ServantsAttendancePage() {
                     )}
                     
                     {/* زر تسجيل الحضور */}
-                    <button
-                      onClick={() => openAttendanceModal(servant)}
-                      disabled={saving}
-                      className="px-3 py-1 text-sm bg-blue-600 text-white rounded-lg hover:bg-blue-700 disabled:opacity-50 transition-colors"
-                      title="تسجيل الحضور"
-                    >
+                    <Button size="sm" onClick={() => openAttendanceModal(servant)} disabled={saving} title="تسجيل الحضور">
                       {servant.hasAttendanceRecord ? 'تعديل' : 'تسجيل'}
-                    </button>
+                    </Button>
                   </div>
                 </div>
               ))}
               </div>
             )}
-          </div>
+          </Card>
         )}
       </main>
 

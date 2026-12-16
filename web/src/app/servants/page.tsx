@@ -2,16 +2,17 @@
 
 export const dynamic = 'force-dynamic'
 
-
-
-
 import { useState, useEffect } from 'react'
 import { useAuth } from '@/context/AuthContextSimple'
 import { useRouter } from 'next/navigation'
 import { toast } from 'react-hot-toast'
 import { classesAPI, servantsAPI } from '@/services/api'
-import PageBackButton from '@/components/ui/PageBackButton'
 import { PageLoader } from '@/components/ui/Loader'
+import { PencilIcon, PlusIcon, TrashIcon, UsersIcon } from '@heroicons/react/24/outline'
+import PageHeader from '@/components/ui/PageHeader'
+import Button from '@/components/ui/Button'
+import Card from '@/components/ui/Card'
+import Modal from '@/components/ui/Modal'
 
 interface Servant {
   _id: string
@@ -179,12 +180,10 @@ export default function ServantsPage() {
   }
 
   return (
-    <div className="p-6" dir="rtl">
-      <div className="mb-6">
-        <PageBackButton className="mb-3" />
-        <h1 className="text-3xl font-bold text-gray-900 text-right">إدارة الخدام</h1>
-        <p className="text-gray-600 text-right mt-2">إدارة بيانات الخدام وأدوارهم</p>
-      </div>
+    <div className="min-h-screen bg-gray-50" dir="rtl">
+      <PageHeader title="إدارة الخدام" subtitle="إدارة بيانات الخدام وأدوارهم" icon={UsersIcon} />
+
+      <main className="page-main">
 
       {/* Search and Add Button */}
       <div className="flex flex-col sm:flex-row gap-4 mb-6">
@@ -192,35 +191,35 @@ export default function ServantsPage() {
           <input
             type="text"
             placeholder="البحث عن خادم..."
-            className="w-full p-3 border border-gray-300 rounded-lg text-right"
+            className="input-field"
             value={searchTerm}
             onChange={(e) => setSearchTerm(e.target.value)}
           />
         </div>
-        <button
+        <Button
+          icon={PlusIcon}
           onClick={() => { setFormData({ name: '', phone: '', assignedClass: '' }); setShowAddModal(true) }}
-          className="bg-blue-600 text-white px-6 py-3 rounded-lg hover:bg-blue-700 transition-colors"
         >
           إضافة خادم جديد
-        </button>
+        </Button>
       </div>
 
       {/* Servants Table */}
-      <div className="bg-white rounded-lg shadow overflow-hidden">
+      <Card padding="none" className="overflow-hidden">
         <div className="overflow-x-auto">
           <table className="min-w-full divide-y divide-gray-200">
             <thead className="bg-gray-50">
               <tr>
-                <th className="px-6 py-3 text-right text-xs font-medium text-gray-500 uppercase tracking-wider">
+                <th className="px-6 py-3 text-right text-xs font-medium text-gray-500">
                   الاسم
                 </th>
-                <th className="px-6 py-3 text-right text-xs font-medium text-gray-500 uppercase tracking-wider">
+                <th className="px-6 py-3 text-right text-xs font-medium text-gray-500">
                   الهاتف
                 </th>
-                <th className="px-6 py-3 text-right text-xs font-medium text-gray-500 uppercase tracking-wider">
+                <th className="px-6 py-3 text-right text-xs font-medium text-gray-500">
                   {user?.role === 'admin' ? 'الفصل المخصص' : 'الدور'}
                 </th>
-                <th className="px-6 py-3 text-right text-xs font-medium text-gray-500 uppercase tracking-wider">
+                <th className="px-6 py-3 text-right text-xs font-medium text-gray-500">
                   الإجراءات
                 </th>
               </tr>
@@ -245,18 +244,8 @@ export default function ServantsPage() {
                   </td>
                   <td className="px-6 py-4 whitespace-nowrap text-right">
                     {user?.role === 'admin' && <div className="flex space-x-2 space-x-reverse">
-                      <button
-                        onClick={() => openEditModal(servant)}
-                        className="bg-blue-600 text-white px-3 py-1 rounded text-sm hover:bg-blue-700 transition-colors"
-                      >
-                        تعديل
-                      </button>
-                      <button
-                        onClick={() => handleDeleteServant(servant._id)}
-                        className="bg-red-600 text-white px-3 py-1 rounded text-sm hover:bg-red-700 transition-colors"
-                      >
-                        حذف
-                      </button>
+                      <Button variant="soft" size="sm" icon={PencilIcon} onClick={() => openEditModal(servant)}>تعديل</Button>
+                      <Button variant="softDanger" size="sm" icon={TrashIcon} onClick={() => handleDeleteServant(servant._id)}>حذف</Button>
                     </div>}
                   </td>
                 </tr>
@@ -270,20 +259,17 @@ export default function ServantsPage() {
             <p className="text-gray-500">لا توجد خدام مطابقة للبحث</p>
           </div>
         )}
-      </div>
+      </Card>
 
       {/* Add Servant Modal */}
       {showAddModal && (
-        <div className="fixed inset-0 bg-gray-600 bg-opacity-50 overflow-y-auto h-full w-full z-50">
-          <div className="relative top-20 mx-auto p-5 border w-96 shadow-lg rounded-md bg-white">
-            <div className="mt-3 text-center">
-              <h3 className="text-lg font-medium text-gray-900 mb-4">إضافة خادم جديد</h3>
-              <form onSubmit={handleAddServant} className="space-y-4">
+        <Modal open title="إضافة خادم جديد" onClose={() => setShowAddModal(false)}>
+          <form onSubmit={handleAddServant} className="space-y-4">
                 <div>
                   <input
                     type="text"
                     placeholder="اسم الخادم"
-                    className="w-full p-3 border border-gray-300 rounded-lg text-right"
+                    className="input-field"
                     value={formData.name}
                     onChange={(e) => setFormData({...formData, name: e.target.value})}
                     required
@@ -293,51 +279,39 @@ export default function ServantsPage() {
                   <input
                     type="tel"
                     placeholder="رقم الهاتف"
-                    className="w-full p-3 border border-gray-300 rounded-lg text-right"
+                    className="input-field"
                     value={formData.phone}
                     onChange={(e) => setFormData({...formData, phone: e.target.value})}
                   />
                 </div>
                 {user?.role === 'admin' && (
-                  <select className="w-full p-3 rounded-lg border border-gray-300" aria-label="الفصل المخصص"
+                  <select className="input-field" aria-label="الفصل المخصص"
                     value={formData.assignedClass} onChange={e => setFormData({ ...formData, assignedClass: e.target.value })}>
                     <option value="">بدون فصل مخصص</option>
                     {classes.map(group => <option key={group._id} value={group._id}>{group.name}</option>)}
                   </select>
                 )}
                 <div className="flex gap-4">
-                  <button
-                    type="submit"
-                    className="flex-1 bg-blue-600 text-white py-2 px-4 rounded-lg hover:bg-blue-700 transition-colors"
-                  >
+                  <Button className="flex-1" type="submit">
                     إضافة
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setShowAddModal(false)}
-                    className="flex-1 bg-gray-300 text-gray-700 py-2 px-4 rounded-lg hover:bg-gray-400 transition-colors"
-                  >
+                  </Button>
+                  <Button variant="secondary" className="flex-1" type="button" onClick={() => setShowAddModal(false)}>
                     إلغاء
-                  </button>
+                  </Button>
                 </div>
               </form>
-            </div>
-          </div>
-        </div>
+        </Modal>
       )}
 
       {/* Edit Servant Modal */}
       {editingServant && (
-        <div className="fixed inset-0 bg-gray-600 bg-opacity-50 overflow-y-auto h-full w-full z-50">
-          <div className="relative top-20 mx-auto p-5 border w-96 shadow-lg rounded-md bg-white">
-            <div className="mt-3 text-center">
-              <h3 className="text-lg font-medium text-gray-900 mb-4">تعديل بيانات الخادم</h3>
-              <form onSubmit={handleEditServant} className="space-y-4">
+        <Modal open title="تعديل بيانات الخادم" onClose={() => setEditingServant(null)}>
+          <form onSubmit={handleEditServant} className="space-y-4">
                 <div>
                   <input
                     type="text"
                     placeholder="اسم الخادم"
-                    className="w-full p-3 border border-gray-300 rounded-lg text-right"
+                    className="input-field"
                     value={formData.name}
                     onChange={(e) => setFormData({...formData, name: e.target.value})}
                     required
@@ -347,38 +321,30 @@ export default function ServantsPage() {
                   <input
                     type="tel"
                     placeholder="رقم الهاتف"
-                    className="w-full p-3 border border-gray-300 rounded-lg text-right"
+                    className="input-field"
                     value={formData.phone}
                     onChange={(e) => setFormData({...formData, phone: e.target.value})}
                   />
                 </div>
                 {user?.role === 'admin' && (
-                  <select className="w-full p-3 rounded-lg border border-gray-300" aria-label="الفصل المخصص"
+                  <select className="input-field" aria-label="الفصل المخصص"
                     value={formData.assignedClass} onChange={e => setFormData({ ...formData, assignedClass: e.target.value })}>
                     <option value="">بدون فصل مخصص</option>
                     {classes.map(group => <option key={group._id} value={group._id}>{group.name}</option>)}
                   </select>
                 )}
                 <div className="flex gap-4">
-                  <button
-                    type="submit"
-                    className="flex-1 bg-blue-600 text-white py-2 px-4 rounded-lg hover:bg-blue-700 transition-colors"
-                  >
+                  <Button className="flex-1" type="submit">
                     حفظ التغييرات
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setEditingServant(null)}
-                    className="flex-1 bg-gray-300 text-gray-700 py-2 px-4 rounded-lg hover:bg-gray-400 transition-colors"
-                  >
+                  </Button>
+                  <Button variant="secondary" className="flex-1" type="button" onClick={() => setEditingServant(null)}>
                     إلغاء
-                  </button>
+                  </Button>
                 </div>
               </form>
-            </div>
-          </div>
-        </div>
+        </Modal>
       )}
+      </main>
     </div>
   )
 }
