@@ -5,23 +5,20 @@ export const dynamic = 'force-dynamic'
 import { useState, useEffect } from 'react'
 import { useRouter } from 'next/navigation'
 import { useAuth } from '@/context/AuthContextSimple'
-import { childrenAPI, statisticsAPI } from '@/services/api'
+import { childrenAPI } from '@/services/api'
 import ChildAvatar from '@/components/ChildAvatar'
+import ChildStatsModal from '@/components/ChildStatsModal'
 import { PageLoader } from '@/components/ui/Loader'
 import {
   AcademicCapIcon,
   ChartBarIcon,
-  CheckCircleIcon,
-  ClockIcon,
   ExclamationTriangleIcon,
   PhoneIcon,
   UserGroupIcon,
-  XCircleIcon,
 } from '@heroicons/react/24/outline'
 import PageHeader from '@/components/ui/PageHeader'
 import Button, { buttonClass } from '@/components/ui/Button'
 import Card, { StatCard } from '@/components/ui/Card'
-import Modal from '@/components/ui/Modal'
 
 interface Child {
   _id: string
@@ -53,71 +50,13 @@ interface ClassStats {
   message?: string
 }
 
-interface IndividualStats {
-  child: {
-    _id: string
-    name: string
-    phone?: string
-    parentName?: string
-    class: {
-      name: string
-      stage: string
-      grade: string
-    }
-    createdAt: string
-    // Image fields
-    image?: string | null
-    thumbnail?: string | null
-    optimizedImage?: string | null
-  }
-  summary: {
-    totalRecords: number
-    presentCount: number
-    absentCount: number
-    lateCount?: number
-    attendanceRate: number
-    currentStreak: number
-    currentStreakType?: string
-    maxPresentStreak?: number
-    maxAbsentStreak?: number
-    maxStreak?: number
-    recentAttendanceRate?: number
-    lastAttendance?: string
-  }
-  dates?: {
-    presentDates: string[]
-    absentDates: string[]
-    lateDates: string[]
-  }
-  recentActivity?: Array<{
-    date: string
-    status: string
-    dayName: string
-    notes: string
-  }>
-  recentAttendance?: Array<{
-    date: string
-    status: string
-    notes: string
-  }>
-  monthlyBreakdown?: Array<{
-    month: string
-    monthName: string
-    present: number
-    absent: number
-    total: number
-    rate: string
-  }>
-}
-
 export default function ChildrenTrackingPage() {
   const { user, isLoading } = useAuth()
   const router = useRouter()
   const [loading, setLoading] = useState(true)
   const [classStats, setClassStats] = useState<ClassStats[]>([])
   const [expandedClasses, setExpandedClasses] = useState<Set<string>>(new Set())
-  const [selectedChild, setSelectedChild] = useState<IndividualStats | null>(null)
-  const [showModal, setShowModal] = useState(false)
+  const [selectedChild, setSelectedChild] = useState<Child | null>(null)
   const [searchTerm, setSearchTerm] = useState('')
   const [filterNeedsFollowUp, setFilterNeedsFollowUp] = useState(false)
 
@@ -155,27 +94,6 @@ export default function ChildrenTrackingPage() {
     }
   }
 
-  const fetchIndividualStatistics = async (childId: string) => {
-    try {
-      console.log('🔄 Fetching individual statistics for child:', childId)
-      // Use the same API endpoint that works for service leader dashboard
-      const response = await statisticsAPI.getChildStatistics(childId)
-      
-      if (response.success) {
-        console.log('📊 Individual statistics response:', response.data)
-        console.log('📊 Recent activity length:', response.data.recentActivity?.length || 0)
-        console.log('📊 Recent activity sample:', response.data.recentActivity?.slice(0, 2) || [])
-        setSelectedChild(response.data)
-        setShowModal(true)
-        console.log('📊 Individual statistics loaded for child:', childId)
-      } else {
-        console.error('❌ Failed to fetch individual statistics:', response.error)
-      }
-    } catch (error) {
-      console.error('❌ Error fetching individual statistics:', error)
-    }
-  }
-
   const toggleClassExpansion = (classId: string) => {
     const newExpanded = new Set(expandedClasses)
     if (newExpanded.has(classId)) {
@@ -196,10 +114,6 @@ export default function ChildrenTrackingPage() {
     if (rate >= 80) return 'text-green-600 bg-green-100'
     if (rate >= 60) return 'text-amber-600 bg-amber-100'
     return 'text-red-600 bg-red-100'
-  }
-
-  const getStreakColor = (type: string) => {
-    return type === 'present' ? 'text-green-600' : 'text-red-600'
   }
 
   const filteredClasses = classStats.map(classItem => ({
@@ -403,7 +317,7 @@ export default function ChildrenTrackingPage() {
 
                         {/* Action Buttons */}
                         <div className="flex space-x-2 space-x-reverse">
-                          <Button size="sm" className="flex-1" onClick={() => fetchIndividualStatistics(child._id)}>
+                          <Button size="sm" className="flex-1" onClick={() => setSelectedChild(child)}>
                             <ChartBarIcon className="w-4 h-4" />
                             <span>التفاصيل</span>
                           </Button>
@@ -425,168 +339,7 @@ export default function ChildrenTrackingPage() {
         )}
       </div>
 
-      {/* Individual Statistics Modal */}
-      {showModal && selectedChild && (
-        <Modal
-          open
-          size="xl"
-          title={
-            <span className="flex items-center gap-3">
-              <ChildAvatar name={selectedChild.child.name} image={selectedChild.child.image} />
-              {selectedChild.child.name}
-            </span>
-          }
-          description={`${selectedChild.child.class.name}${selectedChild.child.parentName ? ` • ولي الأمر: ${selectedChild.child.parentName}` : ''}`}
-          onClose={() => setShowModal(false)}
-        >
-              {/* Summary Statistics */}
-              <div className="grid grid-cols-1 md:grid-cols-4 gap-6 mb-8">
-                <div className="bg-primary-50 p-4 rounded-xl">
-                  <div className="text-center">
-                    <div className="text-2xl font-bold text-primary-600 mb-1">
-                      {selectedChild.summary.totalRecords}
-                    </div>
-                    <div className="text-sm text-primary-700">إجمالي السجلات</div>
-                  </div>
-                </div>
-
-                <div className="bg-green-50 p-4 rounded-xl">
-                  <div className="text-center">
-                    <div className="text-2xl font-bold text-green-600 mb-1">
-                      {selectedChild.summary.presentCount}
-                    </div>
-                    <div className="text-sm text-green-700">أيام الحضور</div>
-                  </div>
-                </div>
-
-                <div className="bg-red-50 p-4 rounded-xl">
-                  <div className="text-center">
-                    <div className="text-2xl font-bold text-red-600 mb-1">
-                      {selectedChild.summary.absentCount}
-                    </div>
-                    <div className="text-sm text-red-700">أيام الغياب</div>
-                  </div>
-                </div>
-
-                <div className="bg-primary-50 p-4 rounded-xl">
-                  <div className="text-center">
-                    <div className="text-2xl font-bold text-primary-600 mb-1">
-                      {selectedChild.summary.attendanceRate.toFixed(1)}%
-                    </div>
-                    <div className="text-sm text-primary-700">معدل الحضور</div>
-                  </div>
-                </div>
-              </div>
-
-              {/* Streak Information */}
-              <div className="bg-gray-50 p-4 rounded-xl mb-6">
-                <h3 className="text-lg font-semibold text-gray-900 mb-3">إحصائيات المواظبة</h3>
-                <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                  <div className="text-center">
-                    <div className={`text-xl font-bold mb-1 ${getStreakColor(selectedChild.summary.currentStreakType || 'present')}`}>
-                      {selectedChild.summary.currentStreak}
-                    </div>
-                    <div className="text-sm text-gray-600">
-                      {selectedChild.summary.currentStreakType === 'present' ? 'حضور متتالي' : 'غياب متتالي'}
-                    </div>
-                  </div>
-                  
-                  <div className="text-center">
-                    <div className="text-xl font-bold text-green-600 mb-1">
-                      {selectedChild.summary.maxPresentStreak}
-                    </div>
-                    <div className="text-sm text-gray-600">أقصى حضور متتالي</div>
-                  </div>
-                  
-                  <div className="text-center">
-                    <div className="text-xl font-bold text-red-600 mb-1">
-                      {selectedChild.summary.maxAbsentStreak}
-                    </div>
-                    <div className="text-sm text-gray-600">أقصى غياب متتالي</div>
-                  </div>
-                </div>
-              </div>
-
-              {/* Recent Activity */}
-              <div className="mb-6">
-                <h3 className="text-lg font-semibold text-gray-900 mb-3">النشاط الأخير</h3>
-                <div className="space-y-2">
-                  {selectedChild.recentAttendance && selectedChild.recentAttendance.length > 0 ? (
-                    selectedChild.recentAttendance.map((activity, index) => (
-                      <div key={index} className="flex items-center justify-between p-3 bg-gray-50 rounded-xl">
-                        <div className="flex items-center space-x-3 space-x-reverse">
-                          <div className={`w-8 h-8 rounded-full flex items-center justify-center ${
-                            activity.status === 'present' ? 'bg-green-100' : 
-                            activity.status === 'absent' ? 'bg-red-100' : 'bg-amber-100'
-                          }`}>
-                            {activity.status === 'present' ? (
-                              <CheckCircleIcon className="w-4 h-4 text-green-600" />
-                            ) : activity.status === 'absent' ? (
-                              <XCircleIcon className="w-4 h-4 text-red-600" />
-                            ) : (
-                              <ClockIcon className="w-4 h-4 text-amber-600" />
-                            )}
-                          </div>
-                          <div>
-                            <div className="font-medium text-gray-900">
-                              {activity.status === 'present' ? 'حاضر' : 
-                               activity.status === 'absent' ? 'غائب' : 'متأخر'}
-                            </div>
-                            <div className="text-sm text-gray-600">
-                              {new Date(activity.date + 'T00:00:00').toLocaleDateString('ar-EG', { weekday: 'long' })}
-                            </div>
-                          </div>
-                        </div>
-                        <div className="text-sm text-gray-600 text-left">
-                          <div className="font-medium">
-                            {new Date(activity.date + 'T00:00:00').toLocaleDateString('ar-EG', {
-                              day: 'numeric',
-                              month: 'short'
-                            })}
-                          </div>
-                          <div className="text-xs text-gray-400">
-                            {new Date(activity.date).toLocaleDateString('ar-EG', {
-                              year: 'numeric'
-                            })}
-                          </div>
-                        </div>
-                      </div>
-                    ))
-                  ) : (
-                    <div className="text-center py-8 text-gray-500">
-                      <div className="mb-4">
-                        <ClockIcon className="w-16 h-16 text-gray-300 mx-auto" />
-                      </div>
-                      <p className="text-lg font-medium mb-2">لا توجد سجلات حضور</p>
-                      <p className="text-sm">ستظهر سجلات الحضور هنا عند تسجيلها</p>
-                    </div>
-                  )}
-                </div>
-              </div>
-
-              {/* Monthly Breakdown */}
-              {selectedChild.monthlyBreakdown && selectedChild.monthlyBreakdown.length > 0 && (
-                <div>
-                  <h3 className="text-lg font-semibold text-gray-900 mb-3">الإحصائيات الشهرية</h3>
-                  <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-                    {selectedChild.monthlyBreakdown.map((month) => (
-                      <div key={month.month} className="border border-gray-200 rounded-xl p-4">
-                        <div className="text-center">
-                          <div className="font-semibold text-gray-900 mb-2">{month.monthName}</div>
-                          <div className="text-sm text-gray-600 mb-2">
-                            {month.present}/{month.total} حضور
-                          </div>
-                          <div className={`text-lg font-bold ${getAttendanceStatusColor(parseFloat(month.rate))}`}>
-                            {month.rate}%
-                          </div>
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-              )}
-            </Modal>
-      )}
+      {selectedChild && <ChildStatsModal child={selectedChild} onClose={() => setSelectedChild(null)} />}
       </main>
     </div>
   )

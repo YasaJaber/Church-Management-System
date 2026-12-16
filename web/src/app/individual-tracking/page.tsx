@@ -10,25 +10,17 @@ import { PageLoader, SectionLoader } from '@/components/ui/Loader'
 import ChildAvatar from '@/components/ChildAvatar'
 import { useChildPages } from '@/hooks/useChildPages'
 import ChildPagination from '@/components/ui/ChildPagination'
-import { statisticsAPI } from '@/services/api'
-import styles from './page.module.css'
+import ChildStatsModal from '@/components/ChildStatsModal'
 import {
   ArrowPathIcon,
-  CalendarDaysIcon,
   ChartBarIcon,
-  CheckCircleIcon,
-  ClipboardDocumentListIcon,
-  ClockIcon,
   DocumentTextIcon,
   MagnifyingGlassIcon,
   PhoneIcon,
-  TrophyIcon,
-  XCircleIcon,
 } from '@heroicons/react/24/outline'
 import PageHeader from '@/components/ui/PageHeader'
 import Button from '@/components/ui/Button'
 import Card, { IconText } from '@/components/ui/Card'
-import Modal from '@/components/ui/Modal'
 
 interface Child {
   _id: string
@@ -43,43 +35,6 @@ interface Child {
   optimizedImage?: string | null
 }
 
-interface ChildStatistics {
-  child: {
-    _id: string
-    name: string
-    class: any
-    parentName?: string
-    phone?: string
-    notes?: string
-  }
-  summary: {
-    totalRecords: number
-    presentCount: number
-    absentCount: number
-    attendanceRate: number
-    currentStreak: number
-    currentStreakType: string | null
-    maxPresentStreak: number
-  }
-  dates: {
-    presentDates: string[]
-    absentDates: string[]
-  }
-  recentActivity: Array<{
-    date: string
-    status: string
-    dayName: string
-  }>
-  monthlyBreakdown: Array<{
-    month: string
-    monthName: string
-    present: number
-    absent: number
-    total: number
-    rate: string
-  }>
-}
-
 export default function IndividualTrackingPage() {
   const { user, isAuthenticated, isLoading } = useAuth()
   const router = useRouter()
@@ -88,11 +43,6 @@ export default function IndividualTrackingPage() {
   const allowed = user?.role === 'serviceLeader' || user?.role === 'classTeacher'
   const { children: filteredChildren, groups, loading, error, refresh, pagination } = useChildPages(searchTerm, '', allowed)
   const [selectedChild, setSelectedChild] = useState<Child | null>(null)
-  const [childStats, setChildStats] = useState<ChildStatistics | null>(null)
-  const [statsLoading, setStatsLoading] = useState(false)
-  const [showStatsModal, setShowStatsModal] = useState(false)
-
-  const [activityFilter, setActivityFilter] = useState<'all' | 'present' | 'absent' | 'late'>('all')
 
   useEffect(() => {
     if (!isLoading && !isAuthenticated) {
@@ -108,91 +58,6 @@ export default function IndividualTrackingPage() {
       }
     }
   }, [isAuthenticated, isLoading, user, router, allowed])
-
-  const loadChildStatistics = async (child: Child) => {
-    setStatsLoading(true)
-    setSelectedChild(child)
-    setShowStatsModal(true)
-    
-    try {
-      const result = await statisticsAPI.getChildStatistics(child._id)
-      
-      if (result.success) {
-        setChildStats(result.data)
-      } else {
-        toast.error(result.error || 'فشل في تحميل إحصائيات الطفل')
-      }
-    } catch (error) {
-      console.error('Error loading child statistics:', error)
-      toast.error('حدث خطأ في تحميل الإحصائيات')
-    } finally {
-      setStatsLoading(false)
-    }
-  }
-
-  const closeStatsModal = () => {
-    setShowStatsModal(false)
-    setSelectedChild(null)
-    setChildStats(null)
-    setActivityFilter('all')
-  }
-
-  // Filter activities based on selected filter
-  const getFilteredActivities = () => {
-    if (!childStats?.recentActivity) return []
-    
-    if (activityFilter === 'all') {
-      return childStats.recentActivity
-    }
-    
-    return childStats.recentActivity.filter(activity => activity.status === activityFilter)
-  }
-
-  // Get activity statistics for quick filters
-  const getActivityStats = () => {
-    if (!childStats?.recentActivity) return { present: 0, absent: 0, late: 0, total: 0 }
-    
-    const activities = childStats.recentActivity
-    return {
-      present: activities.filter(a => a.status === 'present').length,
-      absent: activities.filter(a => a.status === 'absent').length,
-      late: activities.filter(a => a.status === 'late').length,
-      total: activities.length
-    }
-  }
-
-  // Group activities by month for better organization
-  const getGroupedActivities = () => {
-    const activities = getFilteredActivities()
-    const grouped: { [key: string]: typeof activities } = {}
-    
-    activities.forEach(activity => {
-      const date = new Date(activity.date)
-      const monthKey = date.toLocaleDateString('ar-EG', { 
-        year: 'numeric', 
-        month: 'long' 
-      })
-      
-      if (!grouped[monthKey]) {
-        grouped[monthKey] = []
-      }
-      grouped[monthKey].push(activity)
-    })
-    
-    // Sort months in descending order (most recent first)
-    const sortedKeys = Object.keys(grouped).sort((a, b) => {
-      const dateA = new Date(grouped[a][0].date)
-      const dateB = new Date(grouped[b][0].date)
-      return dateB.getTime() - dateA.getTime()
-    })
-    
-    return sortedKeys.map(monthKey => ({
-      month: monthKey,
-      activities: grouped[monthKey].sort((a, b) => 
-        new Date(b.date).getTime() - new Date(a.date).getTime()
-      )
-    }))
-  }
 
   if (isLoading) {
     return <PageLoader message="جاري تحميل البيانات..." />
@@ -240,7 +105,7 @@ export default function IndividualTrackingPage() {
             </div>
           ) : (
             filteredChildren.map((child) => (
-              <div key={child._id} className={`card transition-shadow hover:shadow-card-hover ${styles.childCard}`}>
+              <div key={child._id} className="card card-link">
                 <div className="p-4">
                   <div className="flex items-center gap-3 mb-3">
                     {/* Child Image */}
@@ -252,7 +117,7 @@ export default function IndividualTrackingPage() {
                       variant="soft"
                       size="sm"
                       className="flex-shrink-0"
-                      onClick={() => loadChildStatistics(child)}
+                      onClick={() => setSelectedChild(child)}
                       title="عرض الإحصائيات"
                     >
                       <ChartBarIcon className="w-4 h-4" />
@@ -275,343 +140,7 @@ export default function IndividualTrackingPage() {
         {!loading && !error && <ChildPagination {...pagination} />}
       </main>
 
-      {/* Statistics Modal */}
-      {showStatsModal && (
-        <Modal
-          open
-          size="xl"
-          title={
-            <span className="flex items-center gap-3">
-              <ChildAvatar name={selectedChild?.name || ''} image={selectedChild?.image} />
-              إحصائيات {selectedChild?.name}
-            </span>
-          }
-          onClose={closeStatsModal}
-        >
-              {/* Modal Header */}
-              
-
-              {statsLoading ? (
-                <SectionLoader message="جاري تحميل الإحصائيات..." />
-              ) : childStats ? (
-                <div className="space-y-6">
-                  {/* Summary Cards */}
-                  <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
-                    <div className={`bg-green-50 p-4 rounded-xl ${styles.statsCard}`}>
-                      <div className="flex items-center">
-                        <CheckCircleIcon className="w-8 h-8 text-green-600 ml-3" />
-                        <div>
-                          <p className="text-sm text-gray-600">أيام الحضور</p>
-                          <p className="text-2xl font-bold text-green-700">
-                            {childStats.summary.presentCount}
-                          </p>
-                        </div>
-                      </div>
-                    </div>
-
-                    <div className={`bg-red-50 p-4 rounded-xl ${styles.statsCard}`}>
-                      <div className="flex items-center">
-                        <XCircleIcon className="w-8 h-8 text-red-600 ml-3" />
-                        <div>
-                          <p className="text-sm text-gray-600">أيام الغياب</p>
-                          <p className="text-2xl font-bold text-red-700">
-                            {childStats.summary.absentCount}
-                          </p>
-                        </div>
-                      </div>
-                    </div>
-
-                    <div className={`bg-primary-50 p-4 rounded-xl ${styles.statsCard}`}>
-                      <div className="flex items-center">
-                        <ChartBarIcon className="w-8 h-8 text-primary-600 ml-3" />
-                        <div>
-                          <p className="text-sm text-gray-600">نسبة الحضور</p>
-                          <p className="text-2xl font-bold text-primary-700">
-                            {childStats.summary.attendanceRate}%
-                          </p>
-                        </div>
-                      </div>
-                    </div>
-
-                    <div className={`bg-amber-50 p-4 rounded-xl ${styles.statsCard}`}>
-                      <div className="flex items-center">
-                        <TrophyIcon className="w-8 h-8 text-amber-600 ml-3" />
-                        <div>
-                          <p className="text-sm text-gray-600">أطول مواظبة</p>
-                          <p className="text-2xl font-bold text-amber-700">
-                            {childStats.summary.maxPresentStreak} أسبوع
-                          </p>
-                        </div>
-                      </div>
-                    </div>
-                  </div>
-
-                  {/* Total Records Badge */}
-                  <div className="text-center">
-                    <span className="inline-flex items-center px-4 py-2 bg-gray-100 text-gray-800 rounded-full text-sm font-medium"><IconText icon={ClipboardDocumentListIcon}>إجمالي السجلات: {childStats.summary.totalRecords}</IconText></span>
-                  </div>
-
-                  {/* Current Streak */}
-                  {childStats.summary.currentStreakType === 'present' && (
-                    <div className="rounded-xl bg-green-50 p-4">
-                      <div className="flex items-center">
-                        <TrophyIcon className="w-6 h-6 text-green-600 ml-2" />
-                        <p className="text-lg font-semibold text-gray-800">
-                          المواظبة الحالية: {childStats.summary.currentStreak} أسبوع متتالي
-                        </p>
-                      </div>
-                    </div>
-                  )}
-
-                  {/* Recent Activity */}
-                  <div className="bg-white border rounded-xl">
-                    <div className="p-4 border-b">
-                      <div className="flex flex-col gap-4">
-                        <div className="flex items-center justify-between">
-                          <h3 className="text-lg font-medium text-gray-900 flex items-center">
-                            <CalendarDaysIcon className="w-5 h-5 ml-2" />
-                            سجل الحضور الكامل ({getFilteredActivities().length} من {childStats.recentActivity?.length || 0})
-                          </h3>
-                        </div>
-                        
-                        {/* Quick Filter Buttons */}
-                        <div className="flex flex-wrap gap-2">
-                          <button
-                            onClick={() => setActivityFilter('all')}
-                            className={`px-3 py-1 rounded-full text-sm font-medium transition-colors ${
-                              activityFilter === 'all' 
-                                ? 'bg-primary-500 text-white' 
-                                : 'bg-gray-100 text-gray-700 hover:bg-gray-200'
-                            }`}
-                          >
-                            جميع السجلات ({getActivityStats().total})
-                          </button>
-                          <button
-                            onClick={() => setActivityFilter('present')}
-                            className={`px-3 py-1 rounded-full text-sm font-medium transition-colors ${
-                              activityFilter === 'present' 
-                                ? 'bg-green-500 text-white' 
-                                : 'bg-green-100 text-green-700 hover:bg-green-200'
-                            }`}
-                          ><IconText icon={CheckCircleIcon}>حضور ({getActivityStats().present})</IconText></button>
-                          <button
-                            onClick={() => setActivityFilter('absent')}
-                            className={`px-3 py-1 rounded-full text-sm font-medium transition-colors ${
-                              activityFilter === 'absent' 
-                                ? 'bg-red-500 text-white' 
-                                : 'bg-red-100 text-red-700 hover:bg-red-200'
-                            }`}
-                          ><IconText icon={XCircleIcon}>غياب ({getActivityStats().absent})</IconText></button>
-                          {getActivityStats().late > 0 && (
-                            <button
-                              onClick={() => setActivityFilter('late')}
-                              className={`px-3 py-1 rounded-full text-sm font-medium transition-colors ${
-                                activityFilter === 'late' 
-                                  ? 'bg-amber-500 text-white' 
-                                  : 'bg-amber-100 text-amber-700 hover:bg-amber-200'
-                              }`}
-                            ><IconText icon={ClockIcon}>تأخير ({getActivityStats().late})</IconText></button>
-                          )}
-                        </div>
-                      </div>
-                    </div>
-                    <div className="p-4">
-                      {getFilteredActivities().length > 0 ? (
-                        <div className="space-y-6 max-h-96 overflow-y-auto">
-                          {getGroupedActivities().map((monthGroup, monthIndex) => (
-                            <div key={monthIndex} className="border border-gray-200 rounded-xl overflow-hidden">
-                              {/* Month Header */}
-                              <div className="bg-gray-50 px-4 py-2 border-b">
-                                <div className="flex items-center justify-between">
-                                  <h4 className="font-medium text-gray-900">{monthGroup.month}</h4>
-                                  <div className="flex items-center gap-4 text-sm">
-                                    <span className="text-green-600"><IconText icon={CheckCircleIcon}>{monthGroup.activities.filter(a => a.status === 'present').length}</IconText></span>
-                                    <span className="text-red-600"><IconText icon={XCircleIcon}>{monthGroup.activities.filter(a => a.status === 'absent').length}</IconText></span>
-                                    {monthGroup.activities.filter(a => a.status === 'late').length > 0 && (
-                                      <span className="text-amber-600"><IconText icon={ClockIcon}>{monthGroup.activities.filter(a => a.status === 'late').length}</IconText></span>
-                                    )}
-                                    <span className="text-gray-600 font-medium">
-                                      المجموع: {monthGroup.activities.length}
-                                    </span>
-                                  </div>
-                                </div>
-                              </div>
-                              
-                              {/* Month Activities */}
-                              <div className="divide-y divide-gray-100">
-                                {monthGroup.activities.map((activity, index) => (
-                                  <div key={index} className={`flex items-center justify-between py-3 px-4 hover:bg-gray-50 transition-colors ${
-                                    activity.status === 'present' ? 'border-r-4 border-green-500' :
-                                    activity.status === 'absent' ? 'border-r-4 border-red-500' :
-                                    'border-r-4 border-amber-500'
-                                  }`}>
-                                    <div className="flex items-center">
-                                      {activity.status === 'present' ? (
-                                        <CheckCircleIcon className="w-5 h-5 text-green-600 ml-3" />
-                                      ) : activity.status === 'absent' ? (
-                                        <XCircleIcon className="w-5 h-5 text-red-600 ml-3" />
-                                      ) : (
-                                        <ClockIcon className="w-5 h-5 text-amber-600 ml-3" />
-                                      )}
-                                      <div>
-                                        <span className="text-sm font-medium block">
-                                          {activity.status === 'present' ? 'حضر' : 
-                                           activity.status === 'absent' ? 'غاب' : 'متأخر'}
-                                        </span>
-                                        <span className="text-xs text-gray-500">
-                                          {new Date(activity.date).toLocaleDateString('ar-EG', {
-                                            weekday: 'long'
-                                          })}
-                                        </span>
-                                      </div>
-                                    </div>
-                                    <div className="text-sm text-gray-600 text-left">
-                                      <div className="font-medium">
-                                        {new Date(activity.date).toLocaleDateString('ar-EG', {
-                                          day: 'numeric',
-                                          month: 'short'
-                                        })}
-                                      </div>
-                                      <div className="text-xs text-gray-400">
-                                        {new Date(activity.date).toLocaleDateString('ar-EG', {
-                                          year: 'numeric'
-                                        })}
-                                      </div>
-                                    </div>
-                                  </div>
-                                ))}
-                              </div>
-                            </div>
-                          ))}
-                        </div>
-                      ) : (
-                        <div className="text-center py-8">
-                          <div className="w-16 h-16 bg-gray-100 rounded-full flex items-center justify-center mx-auto mb-4">
-                            <CalendarDaysIcon className="w-8 h-8 text-gray-400" />
-                          </div>
-                          {activityFilter === 'all' ? (
-                            <>
-                              <p className="text-gray-500 font-medium">لا توجد سجلات حضور</p>
-                              <p className="text-gray-400 text-sm">ستظهر سجلات الحضور هنا عند تسجيلها</p>
-                            </>
-                          ) : (
-                            <>
-                              <p className="text-gray-500 font-medium">
-                                لا توجد سجلات للفلتر المحدد
-                              </p>
-                              <p className="text-gray-400 text-sm">
-                                {activityFilter === 'present' && 'لا توجد سجلات حضور'}
-                                {activityFilter === 'absent' && 'لا توجد سجلات غياب'}
-                                {activityFilter === 'late' && 'لا توجد سجلات تأخير'}
-                              </p>
-                              <Button variant="soft" size="sm" className="mt-2" onClick={() => setActivityFilter('all')}>
-                                عرض جميع السجلات
-                              </Button>
-                            </>
-                          )}
-                        </div>
-                      )}
-                    </div>
-                  </div>
-
-                  {/* Monthly Breakdown */}
-                  {childStats.monthlyBreakdown && childStats.monthlyBreakdown.length > 0 && (
-                    <div className="bg-white border rounded-xl">
-                      <div className="p-4 border-b">
-                        <h3 className="text-lg font-medium text-gray-900 flex items-center">
-                          <ChartBarIcon className="w-5 h-5 ml-2" />
-                          الإحصائيات الشهرية
-                        </h3>
-                      </div>
-                      <div className="p-4">
-                        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-                          {childStats.monthlyBreakdown.map((month, index) => (
-                            <div key={index} className="bg-gray-50 p-4 rounded-xl border">
-                              <h4 className="font-bold text-gray-900 mb-3 text-center">{month.monthName}</h4>
-                              <div className="space-y-2">
-                                <div className="flex justify-between items-center">
-                                  <span className="text-sm text-gray-600">حضر:</span>
-                                  <div className="flex items-center">
-                                    <span className="text-green-600 font-bold text-lg ml-1">{month.present}</span>
-                                    <div className="w-3 h-3 bg-green-500 rounded-full"></div>
-                                  </div>
-                                </div>
-                                <div className="flex justify-between items-center">
-                                  <span className="text-sm text-gray-600">غاب:</span>
-                                  <div className="flex items-center">
-                                    <span className="text-red-600 font-bold text-lg ml-1">{month.absent}</span>
-                                    <div className="w-3 h-3 bg-red-500 rounded-full"></div>
-                                  </div>
-                                </div>
-                                <div className="border-t pt-2">
-                                  <div className="flex justify-between items-center">
-                                    <span className="text-sm font-medium text-gray-700">النسبة:</span>
-                                    <span className={`font-bold text-lg ${
-                                      parseFloat(month.rate) >= 80 ? 'text-green-600' :
-                                      parseFloat(month.rate) >= 60 ? 'text-amber-600' : 'text-red-600'
-                                    }`}>
-                                      {month.rate}%
-                                    </span>
-                                  </div>
-                                  {/* Progress Bar */}
-                                  <div className="w-full bg-gray-200 rounded-full h-2 mt-2">
-                                    <div 
-                                      className={`h-2 rounded-full transition-all duration-300 ${styles.progressBar} ${
-                                        parseFloat(month.rate) >= 80 ? 'bg-green-500' :
-                                        parseFloat(month.rate) >= 60 ? 'bg-amber-500' : 'bg-red-500'
-                                      }`}
-                                      data-width={Math.round(parseFloat(month.rate))}
-                                    ></div>
-                                  </div>
-                                </div>
-                              </div>
-                            </div>
-                          ))}
-                        </div>
-                      </div>
-                    </div>
-                  )}
-
-                  {/* Child Info */}
-                  <div className="bg-gray-50 p-4 rounded-xl">
-                    <h3 className="text-lg font-medium text-gray-900 mb-3">معلومات الطفل</h3>
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-sm">
-                      <div>
-                        <span className="font-medium">الاسم:</span> {childStats.child.name}
-                      </div>
-                      {childStats.child.class && (
-                        <div>
-                          <span className="font-medium">الفصل:</span> {childStats.child.class.name}
-                        </div>
-                      )}
-                      {childStats.child.parentName && (
-                        <div>
-                          <span className="font-medium">ولي الأمر:</span> {childStats.child.parentName}
-                        </div>
-                      )}
-                      {childStats.child.phone && (
-                        <div>
-                          <span className="font-medium">الهاتف:</span> {childStats.child.phone}
-                        </div>
-                      )}
-                      {childStats.child.notes && (
-                        <div className="md:col-span-2">
-                          <span className="font-medium">ملاحظات:</span> {childStats.child.notes}
-                        </div>
-                      )}
-                    </div>
-                  </div>
-                </div>
-              ) : (
-                <div className="text-center py-12">
-                  <p className="text-gray-500">فشل في تحميل الإحصائيات</p>
-                  <Button className="mt-2" onClick={() => selectedChild && loadChildStatistics(selectedChild)}>
-                    إعادة المحاولة
-                  </Button>
-                </div>
-              )}
-            </Modal>
-      )}
+      {selectedChild && <ChildStatsModal child={selectedChild} onClose={() => setSelectedChild(null)} />}
     </div>
   )
 }
