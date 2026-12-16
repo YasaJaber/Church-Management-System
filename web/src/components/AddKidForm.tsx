@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, useRef, useCallback } from 'react'
+import { useState, useRef } from 'react'
 import { toast } from 'react-hot-toast'
 import {
   CameraIcon,
@@ -9,6 +9,7 @@ import {
   ArrowUpTrayIcon,
 } from '@heroicons/react/24/outline'
 import { ButtonLoader } from '@/components/ui/Loader'
+import { usePhotoPicker } from '@/hooks/usePhotoPicker'
 import { kidsAPI } from '@/services/api'
 
 interface AddKidFormProps {
@@ -22,51 +23,11 @@ export default function AddKidForm({ onSuccess, onCancel }: AddKidFormProps) {
     phone: '',
     notes: '',
   })
-  const [imageFile, setImageFile] = useState<File | null>(null)
-  const [imagePreview, setImagePreview] = useState<string | null>(null)
+  const { imageFile, imagePreview, isCompressing, handleFileSelect, resetPhoto } = usePhotoPicker()
   const [isUploading, setIsUploading] = useState(false)
 
   const fileInputRef = useRef<HTMLInputElement>(null)
   const cameraInputRef = useRef<HTMLInputElement>(null)
-
-  // Handle file selection (from gallery)
-  const handleFileSelect = useCallback((e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0]
-    if (file) {
-      // Validate file type
-      if (!file.type.startsWith('image/')) {
-        toast.error('يرجى اختيار ملف صورة صالح')
-        return
-      }
-
-      // Validate file size (max 10MB)
-      if (file.size > 10 * 1024 * 1024) {
-        toast.error('حجم الصورة يجب أن يكون أقل من 10 ميجابايت')
-        return
-      }
-
-      setImageFile(file)
-
-      // Create preview
-      const reader = new FileReader()
-      reader.onloadend = () => {
-        setImagePreview(reader.result as string)
-      }
-      reader.readAsDataURL(file)
-    }
-  }, [])
-
-  // Remove selected image
-  const handleRemoveImage = useCallback(() => {
-    setImageFile(null)
-    setImagePreview(null)
-    if (fileInputRef.current) {
-      fileInputRef.current.value = ''
-    }
-    if (cameraInputRef.current) {
-      cameraInputRef.current.value = ''
-    }
-  }, [])
 
   // Handle form submission
   const handleSubmit = async (e: React.FormEvent) => {
@@ -96,7 +57,7 @@ export default function AddKidForm({ onSuccess, onCancel }: AddKidFormProps) {
 
         // Reset form
         setFormData({ name: '', phone: '', notes: '' })
-        handleRemoveImage()
+        resetPhoto()
 
         // Call success callback
         if (onSuccess) {
@@ -131,7 +92,7 @@ export default function AddKidForm({ onSuccess, onCancel }: AddKidFormProps) {
             />
             <button
               type="button"
-              onClick={handleRemoveImage}
+              onClick={() => resetPhoto()}
               className="absolute -top-2 -right-2 bg-red-500 text-white rounded-full p-1 hover:bg-red-600 transition-colors shadow-md"
               title="إزالة الصورة"
             >
@@ -180,7 +141,7 @@ export default function AddKidForm({ onSuccess, onCancel }: AddKidFormProps) {
         />
 
         <p className="text-xs text-gray-500">
-          الحد الأقصى لحجم الصورة: 10 ميجابايت. الصيغ المدعومة: JPEG, PNG, GIF, WebP
+          يتم ضغط الصورة تلقائياً قبل الرفع. الصيغ المدعومة: JPEG, PNG, GIF, WebP
         </p>
       </div>
 
@@ -260,11 +221,13 @@ export default function AddKidForm({ onSuccess, onCancel }: AddKidFormProps) {
         )}
         <button
           type="submit"
-          disabled={isUploading}
+          disabled={isUploading || isCompressing}
           className="px-6 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-2"
         >
           {isUploading ? (
             <ButtonLoader>جاري الرفع...</ButtonLoader>
+          ) : isCompressing ? (
+            <ButtonLoader>جاري تجهيز الصورة...</ButtonLoader>
           ) : (
             <>
               <ArrowUpTrayIcon className="w-5 h-5" />

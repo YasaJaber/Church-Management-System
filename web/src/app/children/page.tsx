@@ -27,6 +27,7 @@ import {
 import { ButtonLoader, PageLoader, SectionLoader } from '@/components/ui/Loader'
 import ChildAvatar from '@/components/ChildAvatar'
 import { useChildPages } from '@/hooks/useChildPages'
+import { usePhotoPicker } from '@/hooks/usePhotoPicker'
 import ChildPagination from '@/components/ui/ChildPagination'
 import { childrenAPI } from '@/services/api'
 
@@ -76,8 +77,7 @@ export default function ChildrenPage() {
   const [selectedChild, setSelectedChild] = useState<Child | null>(null)
 
   // Image upload state
-  const [imageFile, setImageFile] = useState<File | null>(null)
-  const [imagePreview, setImagePreview] = useState<string | null>(null)
+  const { imageFile, imagePreview, isCompressing, handleFileSelect, resetPhoto } = usePhotoPicker()
   const [isUploading, setIsUploading] = useState(false)
   const [removeExistingImage, setRemoveExistingImage] = useState(false)
   const fileInputRef = useRef<HTMLInputElement>(null)
@@ -103,48 +103,14 @@ export default function ChildrenPage() {
     }
   }, [isAuthenticated, isLoading, user, router])
 
-  // Handle file selection (from gallery)
-  const handleFileSelect = useCallback((e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0]
-    if (file) {
-      // Validate file type
-      if (!file.type.startsWith('image/')) {
-        toast.error('يرجى اختيار ملف صورة صالح')
-        return
-      }
-
-      // Validate file size (max 10MB)
-      if (file.size > 10 * 1024 * 1024) {
-        toast.error('حجم الصورة يجب أن يكون أقل من 10 ميجابايت')
-        return
-      }
-
-      setImageFile(file)
-
-      // Create preview
-      const reader = new FileReader()
-      reader.onloadend = () => {
-        setImagePreview(reader.result as string)
-      }
-      reader.readAsDataURL(file)
-    }
-  }, [])
-
   // Remove selected image
   const handleRemoveImage = useCallback(() => {
     // If editing and there's an existing image from server, mark it for removal
     if (selectedChild && (selectedChild.image || selectedChild.thumbnail || selectedChild.optimizedImage)) {
       setRemoveExistingImage(true)
     }
-    setImageFile(null)
-    setImagePreview(null)
-    if (fileInputRef.current) {
-      fileInputRef.current.value = ''
-    }
-    if (cameraInputRef.current) {
-      cameraInputRef.current.value = ''
-    }
-  }, [selectedChild])
+    resetPhoto()
+  }, [selectedChild, resetPhoto])
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
@@ -288,11 +254,8 @@ export default function ChildrenPage() {
     setShowAddModal(false)
     setShowEditModal(false)
     // Reset image state
-    setImageFile(null)
-    setImagePreview(null)
+    resetPhoto()
     setRemoveExistingImage(false)
-    if (fileInputRef.current) fileInputRef.current.value = ''
-    if (cameraInputRef.current) cameraInputRef.current.value = ''
   }
 
   const openEditModal = (child: Child) => {
@@ -305,12 +268,7 @@ export default function ChildrenPage() {
       notes: child.notes || ''
     })
     // Set existing image as preview
-    if (child.thumbnail || child.image) {
-      setImagePreview(child.thumbnail || child.image || null)
-    } else {
-      setImagePreview(null)
-    }
-    setImageFile(null)
+    resetPhoto(child.thumbnail || child.image || null)
     setRemoveExistingImage(false)
     setShowEditModal(true)
   }
@@ -908,7 +866,7 @@ export default function ChildrenPage() {
                 />
 
                 <p className="text-xs text-gray-500">
-                  الحد الأقصى: 10 ميجابايت. الصيغ: JPEG, PNG, GIF, WebP
+                  يتم ضغط الصورة تلقائياً قبل الرفع. الصيغ: JPEG, PNG, GIF, WebP
                 </p>
               </div>
 
@@ -948,11 +906,13 @@ export default function ChildrenPage() {
                 </button>
                 <button
                   type="submit"
-                  disabled={isUploading}
+                  disabled={isUploading || isCompressing}
                   className="px-4 py-2 bg-blue-600 text-white rounded-md hover:bg-blue-700 transition-colors disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-2"
                 >
                   {isUploading ? (
                     <ButtonLoader>جاري الرفع...</ButtonLoader>
+                  ) : isCompressing ? (
+                    <ButtonLoader>جاري تجهيز الصورة...</ButtonLoader>
                   ) : (
                     selectedChild ? 'تحديث' : 'إضافة'
                   )}

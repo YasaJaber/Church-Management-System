@@ -59,7 +59,7 @@ export default function ChildAvatar({
       </button>
       <ImageModal
         isOpen={open}
-        imageUrl={image.replace('/upload/', '/upload/f_auto,q_auto/')}
+        imageUrl={image.replace('/upload/', '/upload/c_limit,w_1600,h_1600,f_auto,q_auto/')}
         childName={name}
         onClose={() => setOpen(false)}
       />

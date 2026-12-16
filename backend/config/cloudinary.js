@@ -14,9 +14,8 @@ const uploadToCloudinary = async (buffer, options = {}) => {
       folder: options.folder || 'kids',
       public_id: options.public_id,
       resource_type: 'image',
-      // Let Cloudinary handle optimization - don't resize on upload
-      quality: 'auto',
-      fetch_format: 'auto',
+      // Stored as received: the browser already compressed it, and a second pass would
+      // only lose quality. Size and format are optimized in the delivery URLs.
       ...options,
     };
 
