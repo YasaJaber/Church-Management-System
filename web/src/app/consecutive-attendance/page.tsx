@@ -35,6 +35,43 @@ interface ClassData {
   children: ConsecutiveChild[]
 }
 
+interface CycleFriday {
+  date: string
+  present: number
+  absent: number
+  recorded: number
+  total: number
+  elapsed: boolean
+  pending: boolean
+}
+
+interface ClassCycle {
+  classId: string
+  className: string
+  totalChildren: number
+  weeksPerCycle: number
+  resetDate: string | null
+  firstFriday: string | null
+  lastFriday: string
+  today: string
+  fridays: CycleFriday[]
+  done: number
+  remaining: number
+  complete: boolean
+  completionDate: string
+  previous: {
+    resetDate: string
+    firstFriday: string | null
+    lastFriday: string | null
+    fridaysRecorded: number
+    childrenComplete: number
+    totalChildren: number
+  } | null
+}
+
+const formatCycleDate = (date: string) =>
+  new Date(date + 'T00:00:00').toLocaleDateString('ar-EG', { day: 'numeric', month: 'long' })
+
 interface ClassOption {
   _id: string
   name: string
@@ -65,6 +102,7 @@ export default function ConsecutiveAttendancePage() {
   const router = useRouter()
   
   const [classesData, setClassesData] = useState<ClassData[]>([])
+  const [cycles, setCycles] = useState<ClassCycle[]>([])
   const [classes, setClasses] = useState<ClassOption[]>([])
   const [selectedClass, setSelectedClass] = useState('')
   const [weeklyData, setWeeklyData] = useState<WeeklyAttendance[]>([])
@@ -130,6 +168,7 @@ export default function ConsecutiveAttendancePage() {
       
       if (data.success) {
         setClassesData(data.data || [])
+        setCycles(data.cycles || [])
         console.log('✅ Classes data set:', data.data?.length || 0, 'classes')
         await fetchWeeklyData(classId)
       } else {
@@ -316,6 +355,67 @@ export default function ConsecutiveAttendancePage() {
       />
 
       <main className="page-main">
+
+      {/* الدورة الحالية - من الريسيت مش من الشهر */}
+      {cycles.length > 0 && (
+        <Card className="mb-8">
+          <div className="p-4 border-b flex flex-wrap items-center justify-between gap-2">
+            <h3 className="text-lg font-medium text-gray-900 flex items-center">
+              <TrophyIcon className="w-5 h-5 ml-2" />
+              الدورة الحالية
+            </h3>
+            <span className="text-sm text-gray-600">
+              {cycles[0].resetDate ? `من ريسيت ${formatCycleDate(cycles[0].resetDate)}` : 'لا يوجد ريسيت مسجل — آخر ٤ جمع'}
+            </span>
+          </div>
+          <div className="p-4 space-y-6">
+            {cycles.map((cycle) => (
+              <div key={cycle.classId}>
+                <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
+                  <h4 className="font-medium text-gray-900">
+                    {cycles.length > 1 ? cycle.className : `${cycle.totalChildren} طفل في الفصل`}
+                  </h4>
+                  <span className="text-sm text-gray-600">
+                    خلصنا {cycle.done} من {cycle.weeksPerCycle} جمع
+                    {cycle.complete
+                      ? ' — الدورة كاملة'
+                      : ` — فاضل ${cycle.remaining === 1 ? 'جمعة واحدة' : cycle.remaining === 2 ? 'جمعتين' : cycle.remaining + ' جمع'}، والأربع بتكتمل ${formatCycleDate(cycle.completionDate)}`}
+                  </span>
+                </div>
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                  {cycle.fridays.map((friday, index) => {
+                    const recorded = friday.recorded > 0
+                    const tone = friday.pending || !friday.elapsed
+                      ? 'bg-gray-50 border-gray-200 text-gray-500'
+                      : recorded ? 'bg-green-50 border-green-200 text-green-700' : 'bg-red-50 border-red-200 text-red-700'
+                    const label = friday.pending ? 'لسه متسجلش'
+                      : !friday.elapsed ? 'قادمة'
+                      : recorded ? `حضر ${friday.present} من ${friday.total}` : 'مفيش سجل'
+                    return (
+                      <div key={friday.date} className={`rounded-xl border p-3 text-center ${tone}`}>
+                        <p className="text-xs text-gray-500 mb-1">الجمعة {index + 1}</p>
+                        <p className="text-sm font-medium text-gray-900">{formatCycleDate(friday.date)}</p>
+                        <p className="mt-2 text-xs font-medium">{label}</p>
+                      </div>
+                    )
+                  })}
+                </div>
+                {cycle.previous && (
+                  <p className="border-t mt-3 pt-3 text-sm text-gray-700">
+                    <span className="font-medium">الدورة اللي فاتت</span>
+                    {cycle.previous.firstFriday && cycle.previous.lastFriday
+                      ? ` (${formatCycleDate(cycle.previous.firstFriday)} - ${formatCycleDate(cycle.previous.lastFriday)}): `
+                      : ': '}
+                    <span className={cycle.previous.childrenComplete > 0 ? 'text-green-700 font-medium' : ''}>
+                      {cycle.previous.childrenComplete} من {cycle.previous.totalChildren} طفل كمّلوا الأربع
+                    </span>
+                  </p>
+                )}
+              </div>
+            ))}
+          </div>
+        </Card>
+      )}
 
       {/* تصفية الفصول - فقط للأدمن وأمين الخدمة */}
       {(user?.role === 'admin' || user?.role === 'serviceLeader') && (

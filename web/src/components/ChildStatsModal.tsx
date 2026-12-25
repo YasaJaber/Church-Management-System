@@ -55,6 +55,29 @@ interface ChildStatistics {
   }>
   // The cycle the church counts: four consecutive Fridays from the child's last reset.
   cycle?: CycleInfo | null
+  // The same records, grouped by reset cycle instead of by calendar month.
+  history?: HistoryGroup[]
+}
+
+interface HistoryRecord {
+  date: string
+  status: string
+  notes?: string
+}
+
+interface HistoryGroup {
+  key: string
+  kind: 'cycle' | 'current' | 'before'
+  resetDate: string | null
+  previousResetDate: string | null
+  month: string | null
+  firstDate: string
+  lastDate: string
+  records: HistoryRecord[]
+  attended: number
+  total: number
+  complete: boolean
+  giftDelivered: boolean
 }
 
 interface CycleFriday {
@@ -152,37 +175,34 @@ export default function ChildStatsModal({ child, onClose }: Props) {
     }
   }
 
-  // Group activities by month for better organization
-  const getGroupedActivities = () => {
-    const activities = getFilteredActivities()
-    const grouped: { [key: string]: typeof activities } = {}
-    
-    activities.forEach(activity => {
-      const date = new Date(activity.date)
-      const monthKey = date.toLocaleDateString('ar-EG', { 
-        year: 'numeric', 
-        month: 'long' 
-      })
-      
-      if (!grouped[monthKey]) {
-        grouped[monthKey] = []
-      }
-      grouped[monthKey].push(activity)
-    })
-    
-    // Sort months in descending order (most recent first)
-    const sortedKeys = Object.keys(grouped).sort((a, b) => {
-      const dateA = new Date(grouped[a][0].date)
-      const dateB = new Date(grouped[b][0].date)
-      return dateB.getTime() - dateA.getTime()
-    })
-    
-    return sortedKeys.map(monthKey => ({
-      month: monthKey,
-      activities: grouped[monthKey].sort((a, b) => 
-        new Date(b.date).getTime() - new Date(a.date).getTime()
-      )
-    }))
+  // The records, split by reset cycle: each block is one cycle, not one month.
+  const getCycleGroups = () => {
+    const groups = childStats?.history || []
+    return groups
+      .map(group => ({
+        ...group,
+        visible: activityFilter === 'all'
+          ? group.records
+          : group.records.filter(activity => activity.status === activityFilter),
+      }))
+      .filter(group => group.visible.length > 0)
+  }
+
+  const groupLabel = (group: HistoryGroup) => {
+    if (group.kind === 'current') return group.resetDate ? 'الدورة الحالية' : 'كل السجل (مفيش ريسيت مسجل)'
+    if (group.kind === 'cycle') return group.resetDate ? `الدورة اللي خلصت في ${formatCycleDate(group.resetDate)}` : 'دورة سابقة'
+    return group.month
+      ? new Date(group.month + '-01T00:00:00').toLocaleDateString('ar-EG', { month: 'long', year: 'numeric' })
+      : 'قبل أول ريسيت مسجل'
+  }
+
+  // One line per block: how the cycle ended, and whether its gift was given.
+  const groupSummary = (group: HistoryGroup) => {
+    if (group.kind === 'before') return `${group.total} سجل قبل أول ريسيت مسجل`
+    const done = `حضر ${group.attended} من ${group.total}`
+    if (group.kind === 'current') return `${done} — الدورة لسه ماشية`
+    if (group.complete) return `${done} — كمّل الأربع، ${group.giftDelivered ? 'الهدية اتسلمت' : 'الهدية لسه مستحقة'}`
+    return `${done} — مكمّلش الأربع`
   }
 
   return (
@@ -338,7 +358,7 @@ export default function ChildStatsModal({ child, onClose }: Props) {
                 <div className="flex items-center justify-between">
                   <h3 className="text-lg font-medium text-gray-900 flex items-center">
                     <CalendarDaysIcon className="w-5 h-5 ml-2" />
-                    سجل الحضور الكامل ({getFilteredActivities().length} من {childStats.recentActivity?.length || 0})
+                    سجل الحضور الكامل بالدورة ({getFilteredActivities().length} من {childStats.recentActivity?.length || 0})
                   </h3>
                 </div>
                 
@@ -386,28 +406,38 @@ export default function ChildStatsModal({ child, onClose }: Props) {
             <div className="p-4">
               {getFilteredActivities().length > 0 ? (
                 <div className="space-y-6 max-h-96 overflow-y-auto">
-                  {getGroupedActivities().map((monthGroup, monthIndex) => (
-                    <div key={monthIndex} className="border border-gray-200 rounded-xl overflow-hidden">
-                      {/* Month Header */}
+                  {getCycleGroups().map((cycleGroup) => (
+                    <div key={cycleGroup.key} className="border border-gray-200 rounded-xl overflow-hidden">
+                      {/* Cycle Header */}
                       <div className="bg-gray-50 px-4 py-2 border-b">
                         <div className="flex items-center justify-between">
-                          <h4 className="font-medium text-gray-900">{monthGroup.month}</h4>
+                          <div>
+                            <h4 className="font-medium text-gray-900">{groupLabel(cycleGroup)}</h4>
+                            <p className="text-xs text-gray-500">
+                              {formatCycleDate(cycleGroup.firstDate)} - {formatCycleDate(cycleGroup.lastDate)}
+                            </p>
+                          </div>
                           <div className="flex items-center gap-4 text-sm">
-                            <span className="text-green-600"><IconText icon={CheckCircleIcon}>{monthGroup.activities.filter(a => a.status === 'present').length}</IconText></span>
-                            <span className="text-red-600"><IconText icon={XCircleIcon}>{monthGroup.activities.filter(a => a.status === 'absent').length}</IconText></span>
-                            {monthGroup.activities.filter(a => a.status === 'late').length > 0 && (
-                              <span className="text-amber-600"><IconText icon={ClockIcon}>{monthGroup.activities.filter(a => a.status === 'late').length}</IconText></span>
+                            <span className="text-green-600"><IconText icon={CheckCircleIcon}>{cycleGroup.visible.filter(a => a.status === 'present').length}</IconText></span>
+                            <span className="text-red-600"><IconText icon={XCircleIcon}>{cycleGroup.visible.filter(a => a.status === 'absent').length}</IconText></span>
+                            {cycleGroup.visible.filter(a => a.status === 'late').length > 0 && (
+                              <span className="text-amber-600"><IconText icon={ClockIcon}>{cycleGroup.visible.filter(a => a.status === 'late').length}</IconText></span>
                             )}
                             <span className="text-gray-600 font-medium">
-                              المجموع: {monthGroup.activities.length}
+                              المجموع: {cycleGroup.visible.length}
                             </span>
                           </div>
                         </div>
+                        <p className={`text-xs mt-1 ${
+                          cycleGroup.complete && cycleGroup.kind !== 'current' ? 'text-green-700' : 'text-gray-600'
+                        }`}>
+                          {groupSummary(cycleGroup)}
+                        </p>
                       </div>
                       
-                      {/* Month Activities */}
+                      {/* Cycle Activities */}
                       <div className="divide-y divide-gray-100">
-                        {monthGroup.activities.map((activity, index) => (
+                        {cycleGroup.visible.map((activity, index) => (
                           <div key={index} className={`flex items-center justify-between py-3 px-4 hover:bg-gray-50 transition-colors ${
                             activity.status === 'present' ? 'shadow-[inset_-4px_0_0_#22c55e]' :
                             activity.status === 'absent' ? 'shadow-[inset_-4px_0_0_#ef4444]' :

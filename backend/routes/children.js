@@ -16,7 +16,7 @@ const logger = require('../utils/logger');
 const router = express.Router();
 const { childPage, directory, birthdays, deliverBirthdayGifts, classScope, childFilter, cairoDate } = require('../utils/childQueries');
 const { childCard } = require('../utils/childCard');
-const { attendanceCycle, markerDate } = require('../utils/attendanceCycle');
+const { attendanceCycle, historyGroups, markerDate } = require('../utils/attendanceCycle');
 const GiftDelivery = require('../models/GiftDelivery');
 
 router.get('/page', authMiddleware, asyncHandler(async (req, res) => {
@@ -844,7 +844,7 @@ router.get("/statistics/individual/:id", authMiddleware, async (req, res) => {
         .select('date status notes').sort({ date: -1 }).lean(),
       // A marker is written on each reset and on each real gift; both close a cycle.
       GiftDelivery.find({ child: childId, isActive: true })
-        .select('deliveryDate consecutiveWeeksEarned').sort({ deliveryDate: -1 }).limit(6).lean(),
+        .select('deliveryDate consecutiveWeeksEarned').sort({ deliveryDate: -1 }).lean(),
     ]);
 
     // Calculate basic statistics
@@ -967,6 +967,9 @@ router.get("/statistics/individual/:id", authMiddleware, async (req, res) => {
         giftMarkers.some(marker => marker.consecutiveWeeksEarned > 0 && markerDate(marker) > previousResetDate),
     });
 
+    // The same history, grouped by the cycles the church counts instead of by month.
+    const history = historyGroups({ records: attendanceRecords, markers: giftMarkers });
+
     const result = {
       child: {
         _id: child._id,
@@ -1004,6 +1007,7 @@ router.get("/statistics/individual/:id", authMiddleware, async (req, res) => {
       recentActivity,
       monthlyBreakdown,
       cycle,
+      history,
     };
 
     console.log(`📊 Individual statistics compiled for child: ${child.name}`);

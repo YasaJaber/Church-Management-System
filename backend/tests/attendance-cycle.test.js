@@ -122,3 +122,103 @@ test('late is not counted as present', () => {
   assert.strictEqual(cycle.streak, 0);
   assert.strictEqual(cycle.fridays[0].status, 'late');
 });
+
+const { historyGroups } = require('../utils/attendanceCycle');
+
+const marker = (date, weeks = 0) => ({ deliveryDate: new Date(date + 'T00:00:00Z'), consecutiveWeeksEarned: weeks });
+
+test('history is grouped by cycle, not by month', () => {
+  const groups = historyGroups({
+    records: [
+      row('2026-12-25'), row('2026-12-18'), row('2026-12-11'), row('2026-12-04'),
+      row('2026-11-27', 'absent'), row('2026-11-20'), row('2026-11-13'), row('2026-11-06'),
+    ],
+    markers: [marker('2026-12-18'), marker('2026-11-20')],
+  });
+
+  assert.strictEqual(groups.length, 3);
+  // Newest first: the cycle still running.
+  assert.strictEqual(groups[0].kind, 'current');
+  assert.deepStrictEqual(groups[0].records.map(r => r.date), ['2026-12-25']);
+  // Then the cycle that ended on 18 Dec, holding the late-November Friday too.
+  assert.strictEqual(groups[1].kind, 'cycle');
+  assert.strictEqual(groups[1].resetDate, '2026-12-18');
+  assert.deepStrictEqual(groups[1].records.map(r => r.date),
+    ['2026-12-18', '2026-12-11', '2026-12-04', '2026-11-27']);
+  assert.strictEqual(groups[1].attended, 3);
+  assert.strictEqual(groups[1].total, 4);
+  assert.strictEqual(groups[1].complete, false);
+  // Anything older than the first marker stays per month.
+  assert.strictEqual(groups[2].kind, 'before');
+  assert.strictEqual(groups[2].month, '2026-11');
+  assert.strictEqual(groups[2].total, 3);
+});
+
+test('a cycle that was completed reports whether its gift was given', () => {
+  const groups = historyGroups({
+    records: [row('2026-12-18'), row('2026-12-11'), row('2026-12-04'), row('2026-11-27')],
+    markers: [marker('2026-12-18'), marker('2026-11-20')],
+  });
+  assert.strictEqual(groups[0].complete, true);
+  assert.strictEqual(groups[0].giftDelivered, false);
+
+  const withGift = historyGroups({
+    records: [row('2026-12-18'), row('2026-12-11'), row('2026-12-04'), row('2026-11-27')],
+    markers: [marker('2026-12-25', 4), marker('2026-12-18'), marker('2026-11-20')],
+  });
+  const cycle = withGift.find(group => group.resetDate === '2026-12-18');
+  assert.strictEqual(cycle.complete, true);
+  assert.strictEqual(cycle.giftDelivered, true);
+});
+
+test('a child with no reset marker gets one sensible block', () => {
+  const groups = historyGroups({
+    records: [row('2026-12-25'), row('2026-12-11'), row('2026-11-27')],
+    markers: [],
+  });
+  assert.strictEqual(groups.length, 1);
+  assert.strictEqual(groups[0].kind, 'current');
+  assert.strictEqual(groups[0].resetDate, null);
+  assert.strictEqual(groups[0].total, 3);
+  assert.strictEqual(groups[0].attended, 3);
+});
+
+const { classCycle } = require('../utils/attendanceCycle');
+
+test('the class cycle counts the Fridays the class recorded', () => {
+  const cycle = classCycle({
+    children: [
+      { records: [row('2026-12-25'), row('2026-12-18'), row('2026-12-11'), row('2026-12-04'), row('2026-11-27')] },
+      { records: [row('2026-12-25', 'absent'), row('2026-12-18'), row('2026-12-11'), row('2026-12-04'), row('2026-11-27', 'absent')] },
+    ],
+    resetDate: '2026-12-18',
+    previousResetDate: '2026-11-20',
+    today: '2026-12-25',
+  });
+  assert.strictEqual(cycle.fridays[0].date, '2026-12-25');
+  assert.strictEqual(cycle.fridays[0].present, 1);
+  assert.strictEqual(cycle.fridays[0].absent, 1);
+  assert.strictEqual(cycle.fridays[0].recorded, 2);
+  assert.strictEqual(cycle.fridays[0].total, 2);
+  assert.strictEqual(cycle.fridays[1].date, '2027-01-01');
+  assert.strictEqual(cycle.fridays[1].elapsed, false);
+  assert.strictEqual(cycle.done, 1);
+  assert.strictEqual(cycle.remaining, 3);
+  assert.strictEqual(cycle.completionDate, '2027-01-15');
+  // Only the child with four in a row earned the previous cycle's gift.
+  assert.strictEqual(cycle.previous.childrenComplete, 1);
+  assert.strictEqual(cycle.previous.totalChildren, 2);
+  assert.strictEqual(cycle.previous.fridaysRecorded, 4);
+});
+
+test('the class cycle moves when a new reset is recorded', () => {
+  const afterReset = classCycle({
+    children: [{ records: [row('2027-01-22'), row('2027-01-15'), row('2027-01-08'), row('2027-01-01'), row('2026-12-25')] }],
+    resetDate: '2027-01-15',
+    previousResetDate: '2026-12-18',
+    today: '2027-01-22',
+  });
+  assert.strictEqual(afterReset.firstFriday, '2027-01-22');
+  assert.strictEqual(afterReset.done, 1);
+  assert.strictEqual(afterReset.previous.childrenComplete, 1);
+});
