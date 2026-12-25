@@ -128,4 +128,63 @@ function attendanceCycle({
   };
 }
 
-module.exports = { attendanceCycle, lastFriday, fridaysBetween, markerDate, WEEKS_PER_CYCLE };
+// Splits a child's attendance history into the church's cycles: the Fridays between one
+// reset marker and the next, the cycle still running, and anything older than the first
+// marker (kept per month, since no cycle boundary is recorded there).
+function historyGroups({ records = [], markers = [], weeks = WEEKS_PER_CYCLE }) {
+  const markerList = markers
+    .map(marker => ({ date: cairoDate(marker.deliveryDate), weeks: marker.consecutiveWeeksEarned || 0 }))
+    .sort((a, b) => a.date.localeCompare(b.date));
+  const resetDates = [...new Set(markerList.map(marker => marker.date))];
+  const gifted = markerList.filter(marker => marker.weeks > 0).map(marker => marker.date);
+  const newestReset = resetDates[resetDates.length - 1] || null;
+
+  // A gift recorded after a reset date is the gift for the cycle that reset closed.
+  const giftFor = resetDate => {
+    const next = resetDates[resetDates.indexOf(resetDate) + 1] || '9999-12-31';
+    return gifted.some(date => date > resetDate && date <= next);
+  };
+
+  const buckets = new Map();
+  for (const record of records) {
+    // The marker that closed the cycle this record belongs to.
+    const closing = resetDates.find(date => record.date <= date);
+    const key = !closing ? 'current'
+      : closing === resetDates[0] ? 'before:' + record.date.slice(0, 7)
+      : 'cycle:' + closing;
+    if (!buckets.has(key)) buckets.set(key, []);
+    buckets.get(key).push(record);
+  }
+
+  const groups = [];
+  for (const [key, items] of buckets) {
+    const sorted = items.slice().sort((a, b) => b.date.localeCompare(a.date));
+    const attended = sorted.filter(record => record.status === 'present').length;
+    let streak = 0;
+    for (const record of sorted) {
+      if (record.status === 'present') streak++;
+      else break;
+    }
+    const closing = key.startsWith('cycle:') ? key.slice(6) : null;
+    const kind = key === 'current' ? 'current' : closing ? 'cycle' : 'before';
+    groups.push({
+      key,
+      kind,
+      resetDate: kind === 'current' ? newestReset : closing,
+      previousResetDate: closing ? resetDates[resetDates.indexOf(closing) - 1] || null : null,
+      month: kind === 'before' ? key.slice(7) : null,
+      firstDate: sorted[sorted.length - 1].date,
+      lastDate: sorted[0].date,
+      records: sorted.map(record => ({ date: record.date, status: record.status, notes: record.notes || '' })),
+      attended,
+      total: sorted.length,
+      complete: streak >= weeks,
+      giftDelivered: closing ? giftFor(closing) : false,
+    });
+  }
+
+  const rank = group => group.kind === 'current' ? '9999-12-31' : group.lastDate;
+  return groups.sort((a, b) => rank(b).localeCompare(rank(a)));
+}
+
+module.exports = { attendanceCycle, historyGroups, lastFriday, fridaysBetween, markerDate, WEEKS_PER_CYCLE };
