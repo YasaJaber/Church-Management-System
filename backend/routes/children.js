@@ -14,8 +14,10 @@ const { uploadToCloudinary, deleteFromCloudinary } = require('../config/cloudina
 const logger = require('../utils/logger');
 
 const router = express.Router();
-const { childPage, directory, birthdays, deliverBirthdayGifts, classScope, childFilter } = require('../utils/childQueries');
+const { childPage, directory, birthdays, deliverBirthdayGifts, classScope, childFilter, cairoDate } = require('../utils/childQueries');
 const { childCard } = require('../utils/childCard');
+const { attendanceCycle, markerDate } = require('../utils/attendanceCycle');
+const GiftDelivery = require('../models/GiftDelivery');
 
 router.get('/page', authMiddleware, asyncHandler(async (req, res) => {
   res.json(await childPage(req.user, req.query));
@@ -837,8 +839,13 @@ router.get("/statistics/individual/:id", authMiddleware, async (req, res) => {
     const scope = classScope(req.user);
     const child = await Child.findOne({ _id: childId, ...childFilter(scope) }).populate('class', 'name stage grade');
     if (!child) return res.status(404).json({ success: false, error: 'الطفل غير متاح' });
-    const attendanceRecords = await Attendance.find({ person: childId, type: 'child' })
-      .select('date status notes').sort({ date: -1 }).lean();
+    const [attendanceRecords, giftMarkers] = await Promise.all([
+      Attendance.find({ person: childId, type: 'child' })
+        .select('date status notes').sort({ date: -1 }).lean(),
+      // A marker is written on each reset and on each real gift; both close a cycle.
+      GiftDelivery.find({ child: childId, isActive: true })
+        .select('deliveryDate consecutiveWeeksEarned').sort({ deliveryDate: -1 }).limit(6).lean(),
+    ]);
 
     // Calculate basic statistics
     const totalRecords = attendanceRecords.length;
@@ -948,6 +955,18 @@ router.get("/statistics/individual/:id", authMiddleware, async (req, res) => {
       }
     }
 
+    // The cycle the church actually counts: Fridays after the child's last reset marker.
+    const resetDate = markerDate(giftMarkers[0]);
+    const previousResetDate = markerDate(giftMarkers[1]);
+    const cycle = attendanceCycle({
+      records: attendanceRecords,
+      resetDate,
+      previousResetDate,
+      today: cairoDate(),
+      giftDelivered: !!previousResetDate &&
+        giftMarkers.some(marker => marker.consecutiveWeeksEarned > 0 && markerDate(marker) > previousResetDate),
+    });
+
     const result = {
       child: {
         _id: child._id,
@@ -984,6 +1003,7 @@ router.get("/statistics/individual/:id", authMiddleware, async (req, res) => {
       },
       recentActivity,
       monthlyBreakdown,
+      cycle,
     };
 
     console.log(`📊 Individual statistics compiled for child: ${child.name}`);
