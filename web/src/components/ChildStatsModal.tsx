@@ -53,7 +53,47 @@ interface ChildStatistics {
     total: number
     rate: string
   }>
+  // The cycle the church counts: four consecutive Fridays from the child's last reset.
+  cycle?: CycleInfo | null
 }
+
+interface CycleFriday {
+  date: string
+  status: string | null
+  elapsed: boolean
+  pending: boolean
+}
+
+interface CycleInfo {
+  weeksPerCycle: number
+  resetDate: string | null
+  firstFriday: string | null
+  lastFriday: string
+  today: string
+  fridays: CycleFriday[]
+  attended: number
+  streak: number
+  complete: boolean
+  remaining: number
+  completionDate: string
+  giftDate: string
+  previous: {
+    resetDate: string
+    firstFriday: string | null
+    lastFriday: string | null
+    fridays: Array<{ date: string; status: string | null }>
+    attended: number
+    complete: boolean
+    giftDelivered: boolean
+  } | null
+}
+
+const formatCycleDate = (date: string) =>
+  new Date(date + 'T00:00:00').toLocaleDateString('ar-EG', { day: 'numeric', month: 'long' })
+
+// Arabic counts 1, 2 and 3-10 differently.
+const weeksLabel = (count: number) =>
+  count === 1 ? 'جمعة واحدة' : count === 2 ? 'جمعتين' : `${count} جمع`
 
 interface Props {
   child: { _id: string; name: string; image?: string | null }
@@ -212,22 +252,84 @@ export default function ChildStatsModal({ child, onClose }: Props) {
             </div>
           </div>
 
+          {/* Attendance cycle — counted from the last reset, like الانتظام */}
+          {childStats.cycle && (
+            <div className="bg-white border rounded-xl">
+              <div className="p-4 border-b flex flex-wrap items-center justify-between gap-2">
+                <h3 className="text-lg font-medium text-gray-900 flex items-center">
+                  <TrophyIcon className="w-5 h-5 ml-2" />
+                  الدورة الحالية
+                </h3>
+                <span className="text-sm text-gray-600">
+                  {childStats.cycle.resetDate
+                    ? `من ريسيت ${formatCycleDate(childStats.cycle.resetDate)}`
+                    : 'لا يوجد ريسيت مسجل — آخر ٤ جمع'}
+                </span>
+              </div>
+              <div className="p-4 space-y-4">
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                  {childStats.cycle.fridays.map((friday, index) => {
+                    const tone =
+                      friday.status === 'present' ? 'bg-green-50 border-green-200 text-green-700' :
+                      friday.status === 'absent' ? 'bg-red-50 border-red-200 text-red-700' :
+                      friday.status === 'late' ? 'bg-amber-50 border-amber-200 text-amber-700' :
+                      'bg-gray-50 border-gray-200 text-gray-500'
+                    const label =
+                      friday.status === 'present' ? 'حضر' :
+                      friday.status === 'absent' ? 'غاب' :
+                      friday.status === 'late' ? 'متأخر' :
+                      friday.pending ? 'لسه متسجلش' :
+                      friday.elapsed ? 'مفيش سجل' : 'قادمة'
+                    return (
+                      <div key={friday.date} className={`rounded-xl border p-3 text-center ${tone}`}>
+                        <p className="text-xs text-gray-500 mb-1">الجمعة {index + 1}</p>
+                        <p className="text-sm font-medium text-gray-900">{formatCycleDate(friday.date)}</p>
+                        <p className="mt-2 text-xs font-medium">{label}</p>
+                      </div>
+                    )
+                  })}
+                </div>
+
+                <div className="w-full bg-gray-200 rounded-full h-2">
+                  <div
+                    className={`h-2 rounded-full ${childStats.cycle.complete ? 'bg-green-600' : 'bg-green-500'}`}
+                    style={{ width: `${Math.min(100, (childStats.cycle.attended / childStats.cycle.weeksPerCycle) * 100)}%` }}
+                  />
+                </div>
+
+                <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
+                  <span className="font-medium text-gray-800">
+                    حضر {childStats.cycle.attended} من {childStats.cycle.weeksPerCycle}
+                  </span>
+                  <span className={childStats.cycle.complete ? 'text-green-700 font-medium' : 'text-gray-700'}>
+                    {childStats.cycle.complete
+                      ? `كمّل الأربع يوم ${formatCycleDate(childStats.cycle.completionDate)} — الهدية مستحقة`
+                      : `فاضل ${weeksLabel(childStats.cycle.remaining)} — الأربع بتكتمل ${formatCycleDate(childStats.cycle.completionDate)}`}
+                  </span>
+                </div>
+
+                {childStats.cycle.previous && (
+                  <div className="border-t pt-3 text-sm text-gray-700">
+                    <span className="font-medium">الدورة اللي فاتت</span>
+                    {childStats.cycle.previous.firstFriday && childStats.cycle.previous.lastFriday
+                      ? ` (${formatCycleDate(childStats.cycle.previous.firstFriday)} - ${formatCycleDate(childStats.cycle.previous.lastFriday)}): `
+                      : ': '}
+                    <span className={childStats.cycle.previous.complete ? 'text-green-700 font-medium' : ''}>
+                      {childStats.cycle.previous.attended} من {childStats.cycle.weeksPerCycle}
+                    </span>
+                    {childStats.cycle.previous.complete &&
+                      (childStats.cycle.previous.giftDelivered ? ' — الهدية اتسلمت' : ' — الهدية لسه مستحقة')}
+                  </div>
+                )}
+              </div>
+            </div>
+          )}
+
           {/* Total Records Badge */}
           <div className="text-center">
             <span className="inline-flex items-center px-4 py-2 bg-gray-100 text-gray-800 rounded-full text-sm font-medium"><IconText icon={ClipboardDocumentListIcon}>إجمالي السجلات: {childStats.summary.totalRecords}</IconText></span>
           </div>
 
-          {/* Current Streak */}
-          {childStats.summary.currentStreakType === 'present' && (
-            <div className="rounded-xl bg-green-50 p-4">
-              <div className="flex items-center">
-                <TrophyIcon className="w-6 h-6 text-green-600 ml-2" />
-                <p className="text-lg font-semibold text-gray-800">
-                  المواظبة الحالية: {childStats.summary.currentStreak} أسبوع متتالي
-                </p>
-              </div>
-            </div>
-          )}
 
           {/* Recent Activity */}
           <div className="bg-white border rounded-xl">
@@ -386,7 +488,7 @@ export default function ChildStatsModal({ child, onClose }: Props) {
               <div className="p-4 border-b">
                 <h3 className="text-lg font-medium text-gray-900 flex items-center">
                   <ChartBarIcon className="w-5 h-5 ml-2" />
-                  الإحصائيات الشهرية
+                  الإحصائيات الشهرية (للسجل)
                 </h3>
               </div>
               <div className="p-4">

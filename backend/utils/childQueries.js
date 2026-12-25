@@ -4,6 +4,7 @@ const Class = require('../models/Class');
 const BirthdayGift = require('../models/BirthdayGift');
 const { AuthorizationError, ValidationError, NotFoundError } = require('./errors');
 const { cached, invalidate } = require('./readCache');
+const { cairoDate, dayOffset, validDate } = require('./dates');
 
 const isLeader = user => ['admin', 'serviceLeader'].includes(user.role);
 
@@ -84,19 +85,6 @@ function directory(user, q = '') {
     const byClass = new Map(counts.map(row => [String(row._id), row.count]));
     return classes.map(row => ({ ...row, count: byClass.get(String(row._id)) || 0 }));
   });
-}
-
-function cairoDate(now = new Date()) {
-  return new Intl.DateTimeFormat('sv-SE', { timeZone: 'Africa/Cairo' }).format(now);
-}
-
-function dayOffset(date, days) {
-  return new Date(Date.parse(date) + days * 86400000).toISOString().slice(0, 10);
-}
-
-function validDate(date) {
-  return typeof date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(date) &&
-    Number.isFinite(Date.parse(date)) && dayOffset(date, 0) === date;
 }
 
 // Birthday gifts are tracked from this Saturday on; earlier birthdays are not listed as pending.
