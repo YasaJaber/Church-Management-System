@@ -196,13 +196,15 @@ export default function ChildStatsModal({ child, onClose }: Props) {
       : 'قبل أول ريسيت مسجل'
   }
 
-  // One line per block: how the cycle ended, and whether its gift was given.
-  const groupSummary = (group: HistoryGroup) => {
+  // One line per block: how the cycle ended, and whether its gift was given. Only the
+  // cycle that just closed is still being handed out; older ones only state the count.
+  const groupSummary = (group: HistoryGroup, index: number) => {
     if (group.kind === 'before') return `${group.total} سجل قبل أول ريسيت مسجل`
     const done = `حضر ${group.attended} من ${group.total}`
     if (group.kind === 'current') return `${done} — الدورة لسه ماشية`
-    if (group.complete) return `${done} — كمّل الأربع، ${group.giftDelivered ? 'الهدية اتسلمت' : 'الهدية لسه مستحقة'}`
-    return `${done} — مكمّلش الأربع`
+    if (!group.complete) return `${done} — مكمّلش الأربع`
+    if (group.giftDelivered) return `${done} — كمّل الأربع، الهدية اتسلمت`
+    return index === 1 ? `${done} — كمّل الأربع، الهدية لسه مستحقة` : `${done} — كمّل الأربع`
   }
 
   return (
@@ -406,7 +408,7 @@ export default function ChildStatsModal({ child, onClose }: Props) {
             <div className="p-4">
               {getFilteredActivities().length > 0 ? (
                 <div className="space-y-6 max-h-96 overflow-y-auto">
-                  {getCycleGroups().map((cycleGroup) => (
+                  {getCycleGroups().map((cycleGroup, cycleIndex) => (
                     <div key={cycleGroup.key} className="border border-gray-200 rounded-xl overflow-hidden">
                       {/* Cycle Header */}
                       <div className="bg-gray-50 px-4 py-2 border-b">
@@ -431,7 +433,7 @@ export default function ChildStatsModal({ child, onClose }: Props) {
                         <p className={`text-xs mt-1 ${
                           cycleGroup.complete && cycleGroup.kind !== 'current' ? 'text-green-700' : 'text-gray-600'
                         }`}>
-                          {groupSummary(cycleGroup)}
+                          {groupSummary(cycleGroup, cycleIndex)}
                         </p>
                       </div>
                       
