@@ -281,7 +281,7 @@ router.get(
                 }
               },
               { $sort: { deliveryDate: -1 } },
-              { $limit: 2 }
+              { $limit: 4 }
             ],
             as: 'gifts'
           }
@@ -451,13 +451,20 @@ router.get(
         }
         classGroups.get(key).children.push({
           records: childData.attendanceRecords || [],
-          gifts: (childData.gifts || []).map(gift => cairoDate(gift.deliveryDate)),
+          gifts: (childData.gifts || []).map(gift => ({
+            date: cairoDate(gift.deliveryDate),
+            weeks: gift.consecutiveWeeksEarned || 0,
+          })),
         });
       }
       const cycles = [...classGroups].map(([classId, group]) => {
         const newest = dates => dates.filter(Boolean).sort().pop() || null;
-        const resetDate = newest(group.children.map(child => child.gifts[0]));
-        const previousResetDate = newest(group.children.map(child => child.gifts[1]));
+        const markerDates = group.children.flatMap(child => child.gifts.map(gift => gift.date));
+        // Only a real reset (zero weeks earned) starts a class cycle; a gift closes one child's.
+        const resetDates = group.children.flatMap(child =>
+          child.gifts.filter(gift => !gift.weeks).map(gift => gift.date));
+        const resetDate = newest(markerDates);
+        const previousResetDate = newest(resetDates.filter(date => date < resetDate));
         return {
           classId,
           className: group.className,
