@@ -9,7 +9,8 @@ const GiftDelivery = require("../models/GiftDelivery");
 const { authMiddleware } = require("../middleware/auth");
 
 const { asyncHandler } = require('../middleware/errorHandler');
-const { classScope } = require('../utils/childQueries');
+const { classScope, cairoDate } = require('../utils/childQueries');
+const { classCycle } = require('../utils/attendanceCycle');
 const { summary, churchStats } = require('../utils/attendanceSummary');
 
 router.get('/summary', authMiddleware, asyncHandler(async (req, res) => {
@@ -280,9 +281,9 @@ router.get(
                 }
               },
               { $sort: { deliveryDate: -1 } },
-              { $limit: 1 }
+              { $limit: 2 }
             ],
-            as: 'lastGift'
+            as: 'gifts'
           }
         },
         
@@ -306,7 +307,8 @@ router.get(
             thumbnail: 1,
             optimizedImage: 1,
             attendanceRecords: 1,
-            lastGift: { $arrayElemAt: ['$lastGift', 0] },
+            lastGift: { $arrayElemAt: ['$gifts', 0] },
+            gifts: 1,
             classInfo: { $arrayElemAt: ['$classInfo', 0] }
           }
         }
@@ -440,6 +442,30 @@ router.get(
       // Convert map to array and sort
       const classesData = Array.from(classesMap.values());
 
+      // Where each class stands in the cycle that starts at its last reset.
+      const classGroups = new Map();
+      for (const childData of childrenWithData) {
+        const key = childData.class.toString();
+        if (!classGroups.has(key)) {
+          classGroups.set(key, { className: childData.classInfo?.name || 'غير محدد', children: [] });
+        }
+        classGroups.get(key).children.push({
+          records: childData.attendanceRecords || [],
+          gifts: (childData.gifts || []).map(gift => cairoDate(gift.deliveryDate)),
+        });
+      }
+      const cycles = [...classGroups].map(([classId, group]) => {
+        const newest = dates => dates.filter(Boolean).sort().pop() || null;
+        const resetDate = newest(group.children.map(child => child.gifts[0]));
+        const previousResetDate = newest(group.children.map(child => child.gifts[1]));
+        return {
+          classId,
+          className: group.className,
+          totalChildren: group.children.length,
+          ...classCycle({ children: group.children, resetDate, previousResetDate, today: cairoDate() }),
+        };
+      }).sort((a, b) => a.className.localeCompare(b.className, 'ar'));
+
       // Sort children in each class by consecutive weeks desc
       classesData.forEach(classData => {
         classData.children.sort((a, b) => b.consecutiveWeeks - a.consecutiveWeeks);
@@ -466,6 +492,7 @@ router.get(
       res.json({
         success: true,
         data: classesData,
+        cycles,
         summary: {
           totalClasses: classesData.length,
           minDays: parseInt(minDays),

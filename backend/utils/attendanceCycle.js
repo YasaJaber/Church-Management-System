@@ -187,4 +187,69 @@ function historyGroups({ records = [], markers = [], weeks = WEEKS_PER_CYCLE }) 
   return groups.sort((a, b) => rank(b).localeCompare(rank(a)));
 }
 
-module.exports = { attendanceCycle, historyGroups, lastFriday, fridaysBetween, markerDate, WEEKS_PER_CYCLE };
+// Where one class stands in the cycle: the four Fridays, how many are recorded,
+// and what is left before the gift. Used by the class view (المواظبون في فصلي).
+function classCycle({ children = [], resetDate = null, previousResetDate = null, today = cairoDate(), weeks = WEEKS_PER_CYCLE }) {
+  const newestFriday = lastFriday(today);
+  const counted = resetDate ? fridaysBetween(resetDate, newestFriday) : lastFridays(newestFriday, weeks);
+  const maps = children.map(child => new Map((child.records || []).map(record => [record.date, record.status])));
+
+  const tally = date => {
+    let present = 0, absent = 0, recorded = 0;
+    for (const map of maps) {
+      const status = map.get(date);
+      if (!status) continue;
+      recorded++;
+      if (status === 'present') present++;
+      else if (status === 'absent') absent++;
+    }
+    return { present, absent, recorded };
+  };
+
+  // A Friday nobody has recorded yet only counts as missing once the day has passed.
+  const pendingToday = newestFriday === today && tally(today).recorded === 0;
+  const settled = pendingToday ? counted.slice(0, -1) : counted;
+  const done = settled.filter(date => tally(date).recorded > 0).length;
+  const complete = done >= weeks;
+  const completionDate = complete ? settled[settled.length - 1] : dayOffset(newestFriday, 7 * (weeks - done));
+
+  const elapsed = counted.slice(-weeks);
+  const base = elapsed.length ? elapsed[elapsed.length - 1] : newestFriday;
+  const fridays = [];
+  for (let i = 0; i < weeks; i++) {
+    const date = elapsed[i] || dayOffset(base, 7 * (i - elapsed.length + 1));
+    fridays.push({
+      date,
+      ...tally(date),
+      total: children.length,
+      elapsed: date <= newestFriday,
+      pending: pendingToday && date === today,
+    });
+  }
+
+  let previous = null;
+  if (resetDate && previousResetDate) {
+    const window = fridaysBetween(previousResetDate, resetDate);
+    const completeIn = map => {
+      let streak = 0;
+      for (let i = window.length - 1; i >= 0; i--) {
+        if (map.get(window[i]) === 'present') streak++;
+        else break;
+      }
+      return streak >= weeks;
+    };
+    previous = {
+      resetDate: previousResetDate,
+      firstFriday: window[0] || null,
+      lastFriday: window[window.length - 1] || null,
+      fridaysRecorded: window.filter(date => tally(date).recorded > 0).length,
+      childrenComplete: maps.filter(completeIn).length,
+      totalChildren: children.length,
+    };
+  }
+
+  return { weeksPerCycle: weeks, resetDate, firstFriday: counted[0] || null, lastFriday: newestFriday,
+    today, fridays, done, remaining: Math.max(0, weeks - done), complete, completionDate, previous };
+}
+
+module.exports = { attendanceCycle, historyGroups, classCycle, lastFriday, fridaysBetween, markerDate, WEEKS_PER_CYCLE };

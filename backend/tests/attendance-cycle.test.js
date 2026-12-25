@@ -182,3 +182,43 @@ test('a child with no reset marker gets one sensible block', () => {
   assert.strictEqual(groups[0].total, 3);
   assert.strictEqual(groups[0].attended, 3);
 });
+
+const { classCycle } = require('../utils/attendanceCycle');
+
+test('the class cycle counts the Fridays the class recorded', () => {
+  const cycle = classCycle({
+    children: [
+      { records: [row('2026-12-25'), row('2026-12-18'), row('2026-12-11'), row('2026-12-04'), row('2026-11-27')] },
+      { records: [row('2026-12-25', 'absent'), row('2026-12-18'), row('2026-12-11'), row('2026-12-04'), row('2026-11-27', 'absent')] },
+    ],
+    resetDate: '2026-12-18',
+    previousResetDate: '2026-11-20',
+    today: '2026-12-25',
+  });
+  assert.strictEqual(cycle.fridays[0].date, '2026-12-25');
+  assert.strictEqual(cycle.fridays[0].present, 1);
+  assert.strictEqual(cycle.fridays[0].absent, 1);
+  assert.strictEqual(cycle.fridays[0].recorded, 2);
+  assert.strictEqual(cycle.fridays[0].total, 2);
+  assert.strictEqual(cycle.fridays[1].date, '2027-01-01');
+  assert.strictEqual(cycle.fridays[1].elapsed, false);
+  assert.strictEqual(cycle.done, 1);
+  assert.strictEqual(cycle.remaining, 3);
+  assert.strictEqual(cycle.completionDate, '2027-01-15');
+  // Only the child with four in a row earned the previous cycle's gift.
+  assert.strictEqual(cycle.previous.childrenComplete, 1);
+  assert.strictEqual(cycle.previous.totalChildren, 2);
+  assert.strictEqual(cycle.previous.fridaysRecorded, 4);
+});
+
+test('the class cycle moves when a new reset is recorded', () => {
+  const afterReset = classCycle({
+    children: [{ records: [row('2027-01-22'), row('2027-01-15'), row('2027-01-08'), row('2027-01-01'), row('2026-12-25')] }],
+    resetDate: '2027-01-15',
+    previousResetDate: '2026-12-18',
+    today: '2027-01-22',
+  });
+  assert.strictEqual(afterReset.firstFriday, '2027-01-22');
+  assert.strictEqual(afterReset.done, 1);
+  assert.strictEqual(afterReset.previous.childrenComplete, 1);
+});
