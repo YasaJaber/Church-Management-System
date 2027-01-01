@@ -28,22 +28,42 @@ const nextConfig = {
   poweredByHeader: false,
   generateEtags: false,
   async headers() {
-    return [
+    const securityHeaders = [
       {
-        source: '/(.*)',
+        key: 'X-Content-Type-Options',
+        value: 'nosniff',
+      },
+      {
+        key: 'X-Frame-Options',
+        value: 'DENY',
+      },
+      {
+        key: 'X-XSS-Protection',
+        value: '1; mode=block',
+      },
+    ]
+    return [
+      // Hashed build assets never change, so they can be cached forever.
+      {
+        source: '/_next/static/:path*',
         headers: [
           {
-            key: 'X-Content-Type-Options',
-            value: 'nosniff',
+            key: 'Cache-Control',
+            value: 'public, max-age=31536000, immutable',
           },
+          ...securityHeaders,
+        ],
+      },
+      // Everything else, HTML pages above all, must always be revalidated: a cached
+      // page keeps pointing at chunk names that disappear on the next deploy.
+      {
+        source: '/:path*',
+        headers: [
           {
-            key: 'X-Frame-Options',
-            value: 'DENY',
+            key: 'Cache-Control',
+            value: 'no-store, must-revalidate',
           },
-          {
-            key: 'X-XSS-Protection',
-            value: '1; mode=block',
-          },
+          ...securityHeaders,
         ],
       },
     ]
