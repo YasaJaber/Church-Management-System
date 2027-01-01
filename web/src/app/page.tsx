@@ -10,7 +10,9 @@ export const metadata: Metadata = {
   description,
   alternates: { canonical: '/' },
   robots: { index: true, follow: true },
-  verification: { google: process.env.GOOGLE_SITE_VERIFICATION },
+  verification: {
+    google: process.env.GOOGLE_SITE_VERIFICATION || 'B_BhCYu4i442myUUqB0bYgjU7HFdyj4MIWpg_YGtddc',
+  },
   openGraph: {
     type: 'website',
     locale: 'ar_EG',
