@@ -9,7 +9,7 @@ import { Toaster } from 'react-hot-toast'
 export const metadata: Metadata = {
   title: 'كنيسة الشهيد مار جرجس - بأولاد علي - نظام إدارة الكنيسة',
   description: 'نظام إدارة شئون الكنيسة والأطفال والخدام',
-  keywords: ['كنيسة', 'إدارة', 'أطفال', 'خدام', 'حضور'],
+  robots: { index: false, follow: false },
   authors: [{ name: 'Church Management Team' }],
   icons: {
     icon: '/saint-george.png',

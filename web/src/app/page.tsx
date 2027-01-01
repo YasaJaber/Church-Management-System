@@ -1,24 +1,27 @@
-'use client'
+import type { Metadata } from 'next'
+import LoginScreen from '@/components/LoginScreen'
+import { churchName, description, siteUrl } from '@/config/site'
 
-import { useAuth } from '@/context/AuthContextSimple'
-import { useRouter } from 'next/navigation'
-import { useEffect } from 'react'
-import { PageLoader } from '@/components/ui/Loader'
+const title = churchName + ' | بوابة الخدام'
+
+export const metadata: Metadata = {
+  metadataBase: siteUrl,
+  title,
+  description,
+  alternates: { canonical: '/' },
+  robots: { index: true, follow: true },
+  verification: { google: process.env.GOOGLE_SITE_VERIFICATION },
+  openGraph: {
+    type: 'website',
+    locale: 'ar_EG',
+    siteName: churchName,
+    url: '/',
+    title,
+    description,
+    images: [{ url: '/saint-george.png', alt: churchName }],
+  },
+}
 
 export default function HomePage() {
-  const { isAuthenticated, isLoading } = useAuth()
-  const router = useRouter()
-
-  useEffect(() => {
-    if (!isLoading) {
-      if (isAuthenticated) {
-        router.push('/dashboard')
-      } else {
-        router.push('/login')
-      }
-    }
-  }, [isAuthenticated, isLoading, router])
-
-  // This page only redirects, so the loader stays up until the next page is ready.
-  return <PageLoader message="جاري تحميل النظام..." />
+  return <LoginScreen />
 }
