@@ -32,10 +32,9 @@ const themeScript = `
 
 // Boot guard: the first screen is server-rendered, so if a JS chunk fails to load or the
 // server is waking up, the loading screen would stay forever with no way out. This runs
-// before React: after 12s it offers a retry, and a failed chunk load retries once on its own.
+// before React: after 12s it offers a manual retry button. It never reloads on its own.
 const bootGuardScript = `
   (function () {
-    var RETRY_KEY = 'cm_boot_retry_at';
     function clearStuck() {
       var el = document.getElementById('cm-boot-stuck');
       if (el && el.parentNode) el.parentNode.removeChild(el);
@@ -44,14 +43,6 @@ const bootGuardScript = `
       window.__cmBootOk = true;
       clearStuck();
     };
-    function reloadOnce() {
-      try {
-        var last = Number(sessionStorage.getItem(RETRY_KEY) || 0);
-        if (Date.now() - last < 60000) return;
-        sessionStorage.setItem(RETRY_KEY, String(Date.now()));
-      } catch (e) {}
-      location.reload();
-    }
     function showStuck() {
       if (window.__cmBootOk || document.getElementById('cm-boot-stuck')) return;
       var box = document.createElement('div');
@@ -75,15 +66,6 @@ const bootGuardScript = `
       document.body.appendChild(box);
     }
     setTimeout(showStuck, 12000);
-    window.addEventListener('error', function (event) {
-      var message = (event && (event.message || (event.error && event.error.message))) || '';
-      var target = event && event.target;
-      if (/ChunkLoadError|Loading chunk|Failed to fetch dynamically imported module|Importing a module script failed/i.test(message)) {
-        reloadOnce();
-      } else if (target && target.tagName === 'SCRIPT') {
-        reloadOnce();
-      }
-    }, true);
   })();
 `;
 
