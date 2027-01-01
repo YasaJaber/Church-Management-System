@@ -61,7 +61,7 @@ const nextConfig = {
         headers: [
           {
             key: 'Cache-Control',
-            value: 'no-store, must-revalidate',
+            value: 'no-cache, must-revalidate',
           },
           ...securityHeaders,
         ],
