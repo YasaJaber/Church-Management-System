@@ -43,17 +43,6 @@ const nextConfig = {
       },
     ]
     return [
-      // Hashed build assets never change, so they can be cached forever.
-      {
-        source: '/_next/static/:path*',
-        headers: [
-          {
-            key: 'Cache-Control',
-            value: 'public, max-age=31536000, immutable',
-          },
-          ...securityHeaders,
-        ],
-      },
       // Everything else, HTML pages above all, must always be revalidated: a cached
       // page keeps pointing at chunk names that disappear on the next deploy.
       {
@@ -62,6 +51,17 @@ const nextConfig = {
           {
             key: 'Cache-Control',
             value: 'no-cache, must-revalidate',
+          },
+          ...securityHeaders,
+        ],
+      },
+      // Hashed build assets never change, so they can be cached forever.
+      {
+        source: '/_next/static/:path*',
+        headers: [
+          {
+            key: 'Cache-Control',
+            value: 'public, max-age=31536000, immutable',
           },
           ...securityHeaders,
         ],
