@@ -49,13 +49,23 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
         return false
       }
 
-      const response = await fetch(`${API_BASE_URL}/auth/me`, {
-        method: 'GET',
-        headers: {
-          'Authorization': `Bearer ${token}`,
-          'Content-Type': 'application/json',
-        }
-      })
+      // Never let the auth check hang forever: if the server does not answer within
+      // 15s we fall back to the cached user instead of leaving the app on the loading screen.
+      const controller = new AbortController()
+      const timeoutId = setTimeout(() => controller.abort(), 15000)
+      let response: Response
+      try {
+        response = await fetch(`${API_BASE_URL}/auth/me`, {
+          method: 'GET',
+          headers: {
+            'Authorization': `Bearer ${token}`,
+            'Content-Type': 'application/json',
+          },
+          signal: controller.signal,
+        })
+      } finally {
+        clearTimeout(timeoutId)
+      }
 
       // Only a rejected token or a deleted user ends the session. Rate limits (429)
       // and server errors (e.g. 503 while the server wakes up) fall back to the cached user.
@@ -185,6 +195,15 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
       console.error('Logout error:', error)
     }
   }
+
+  // Tell the inline boot guard in layout.tsx that the app really started, so it stops
+  // offering the retry message once the auth check has settled.
+  useEffect(() => {
+    if (!isLoading && typeof window !== 'undefined') {
+      const markReady = (window as any).__cmMarkReady
+      if (typeof markReady === 'function') markReady()
+    }
+  }, [isLoading])
 
   useEffect(() => {
     checkAuth()
